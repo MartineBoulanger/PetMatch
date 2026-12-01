@@ -8,31 +8,8 @@ local PANEL_HEIGHT = 606
 local CONTENT_GAP = 5
 local TAB_HEIGHT = 28
 
-local function GetPetJournalCloseButton()
-  if CollectionsJournal
-      and CollectionsJournal.CloseButton then
-    return CollectionsJournal.CloseButton
-  end
-
-  if PetJournal
-      and PetJournal.CloseButton then
-    return PetJournal.CloseButton
-  end
-
-  local parent =
-      PetJournal
-      and PetJournal:GetParent()
-
-  if parent
-      and parent.CloseButton then
-    return parent.CloseButton
-  end
-
-  return _G.CollectionsJournalCloseButton
-end
-
 function Panels:BringToFront()
-  if not self.Frame then
+  if not self.Frame or InCombatLockdown() then
     return
   end
 
@@ -51,7 +28,7 @@ function Panels:BringToFront()
 end
 
 function Panels:SendBehindCenterPanel()
-  if not self.Frame then
+  if not self.Frame or InCombatLockdown() then
     return
   end
 
@@ -103,54 +80,21 @@ function Panels:UpdateLayering()
   end
 end
 
-function Panels:MoveCloseButton()
-  if not self.Frame then
+function Panels:CreateCloseButton()
+  if not self.Frame or InCombatLockdown() then
     return
   end
 
-  local closeButton = GetPetJournalCloseButton()
-
-  if not closeButton then
-    addon.Logger:Warn(
-      L["CLOSE_BUTTON_ERROR"]
-    )
-    return
+  if self.CloseButton then
+    return self.CloseButton
   end
 
-  if not self.CloseButtonState then
-    local points = {}
-
-    for index = 1, closeButton:GetNumPoints() do
-      local point,
-      relativeTo,
-      relativePoint,
-      offsetX,
-      offsetY =
-          closeButton:GetPoint(index)
-
-      points[#points + 1] = {
-        point = point,
-        relativeTo = relativeTo,
-        relativePoint = relativePoint,
-        offsetX = offsetX,
-        offsetY = offsetY,
-      }
-    end
-
-    self.CloseButtonState = {
-      button = closeButton,
-      parent = closeButton:GetParent(),
-      points = points,
-      frameStrata = closeButton:GetFrameStrata(),
-      frameLevel = closeButton:GetFrameLevel(),
-    }
-  end
-
-  closeButton:SetParent(
-    self.Frame
+  local closeButton = CreateFrame(
+    "Button",
+    "PetMatchCloseButton",
+    self.Frame,
+    "UIPanelCloseButton"
   )
-
-  closeButton:ClearAllPoints()
 
   closeButton:SetPoint(
     "TOPRIGHT",
@@ -168,76 +112,47 @@ function Panels:MoveCloseButton()
     self.Frame:GetFrameLevel() + 1000
   )
 
-  closeButton:Show()
+  closeButton:SetScript("OnClick", function()
+    if InCombatLockdown() then
+      return
+    end
 
-  if not closeButton.__PetMatchCloseHooked then
-    closeButton.__PetMatchCloseHooked = true
+    if not self:Hide() then
+      return
+    end
 
-    closeButton:SetScript(
-      "OnClick",
-      function()
-        self:Hide()
+    if CollectionsJournal then
+      HideUIPanel(CollectionsJournal)
+    elseif PetJournal then
+      local parent = PetJournal:GetParent()
 
-        if CollectionsJournal then
-          HideUIPanel(
-            CollectionsJournal
-          )
-        elseif PetJournal then
-          local parent =
-              PetJournal:GetParent()
-
-          if parent then
-            HideUIPanel(
-              parent
-            )
-          else
-            PetJournal:Hide()
-          end
-        end
+      if parent then
+        HideUIPanel(parent)
+      else
+        PetJournal:Hide()
       end
-    )
-  end
+    end
+  end)
 
   self.CloseButton = closeButton
+
+  return closeButton
 end
 
-function Panels:RestoreCloseButton()
-  local state = self.CloseButtonState
+function Panels:UpdateBlizzardCloseButton()
+  local closeButton = CollectionsJournal
+      and CollectionsJournal.CloseButton
 
-  if not state
-      or not state.button then
+  if not closeButton then
     return
   end
 
-  local closeButton = state.button
+  local petMatchVisible = self.Frame
+      and self.Frame:IsVisible()
 
-  closeButton:SetParent(
-    state.parent
+  closeButton:SetAlpha(
+    petMatchVisible and 0 or 1
   )
-
-  closeButton:ClearAllPoints()
-
-  for _, pointData in ipairs(
-    state.points or {}
-  ) do
-    closeButton:SetPoint(
-      pointData.point,
-      pointData.relativeTo,
-      pointData.relativePoint,
-      pointData.offsetX,
-      pointData.offsetY
-    )
-  end
-
-  closeButton:SetFrameStrata(
-    state.frameStrata
-  )
-
-  closeButton:SetFrameLevel(
-    state.frameLevel
-  )
-
-  closeButton:Show()
 end
 
 function Panels:UpdatePosition()
@@ -672,19 +587,15 @@ function Panels:Create()
   self:CreateTabs(frame)
   self:SelectTab("teams")
 
-  frame:HookScript(
-    "OnShow",
-    function()
-      self:MoveCloseButton()
-    end
-  )
+  self:CreateCloseButton()
 
-  frame:HookScript(
-    "OnHide",
-    function()
-      self:RestoreCloseButton()
-    end
-  )
+  frame:HookScript("OnShow", function()
+    self:UpdateBlizzardCloseButton()
+  end)
+
+  frame:HookScript("OnHide", function()
+    self:UpdateBlizzardCloseButton()
+  end)
 
   frame:Hide()
 
@@ -818,6 +729,10 @@ function Panels:CreateTabs(parent)
 end
 
 function Panels:SelectTab(tabKey)
+  if InCombatLockdown() then
+    return
+  end
+
   if not self.Tabs then
     return
   end
@@ -847,6 +762,10 @@ function Panels:SelectTab(tabKey)
 end
 
 function Panels:Show()
+  if InCombatLockdown() then
+    return
+  end
+
   local frame = self:Create()
 
   if self.TeamList
@@ -855,17 +774,23 @@ function Panels:Show()
   end
 
   frame:Show()
-  self:MoveCloseButton()
+
+  self:UpdateBlizzardCloseButton()
   self:UpdateLayering()
 end
 
 function Panels:Hide()
   if not self.Frame then
-    return
+    return false
   end
 
-  self:RestoreCloseButton()
+  if InCombatLockdown() then
+    return false
+  end
+
   self.Frame:Hide()
+
+  return true
 end
 
 function Panels:CreateNewFolderButton(parent)
