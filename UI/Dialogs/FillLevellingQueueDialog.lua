@@ -16,32 +16,35 @@ local CONTENT_PADDING = 14
 
 local dialogInstance
 
+local FILTERS = {
+  { key = "unique",      text = "Unique pets",    x = 0,   y = -24 },
+  { key = "duplicates",  text = "Duplicate pets", x = 0,   y = -52 },
+  { key = "level1",      text = "Level 1",        x = 174, y = -24 },
+  { key = "level2To14",  text = "Level 2-14",     x = 174, y = -52 },
+  { key = "level15To24", text = "Level 15-24",    x = 174, y = -80 },
+}
+
 --------------------------------------------------
 -- Fill
 --------------------------------------------------
 function FillLevellingQueueDialog:Fill()
   local candidates = self.Candidates
+  if not candidates or #candidates == 0 then
+    return false
+  end
 
   self:ClearState()
 
   local added =
-      addon.Services.LevellingQueue:
-      Fill(
-        candidates
-      )
+      addon.Services.LevellingQueue:Fill(candidates)
 
   if added == 0 then
-    addon.Logger:Warn(
-      L["NOT_ADDED_QUEUE"]
-    )
-
+    addon.Logger:Warn(L["NOT_ADDED_QUEUE"])
     return true
   end
 
   if added == 1 then
-    addon.Logger:Info(
-      L["ONE_PET_ADDED_QUEUE"]
-    )
+    addon.Logger:Info(L["ONE_PET_ADDED_QUEUE"])
   else
     addon.Logger:Info(
       L["ADDED_QUEUE1"]
@@ -58,40 +61,70 @@ end
 --------------------------------------------------
 function FillLevellingQueueDialog:ClearState()
   self.Candidates = nil
+  self.AllCandidates = nil
 end
 
 --------------------------------------------------
 -- Create content
 --------------------------------------------------
+function FillLevellingQueueDialog:UpdateSelection()
+  if not self.AllCandidates then return end
+
+  local filters = {}
+  for key, checkbox in pairs(self.Checkboxes) do
+    filters[key] = checkbox:GetChecked() and true or false
+  end
+
+  self.Candidates = addon.Services.LevellingQueue:FilterFillCandidates(
+    self.AllCandidates, filters
+  )
+
+  local count = #self.Candidates
+  local message
+  if count == 0 then
+    message = L["QUEUE_FILTER_NO_MATCH"]
+  elseif count == 1 then
+    message = L["ADD_ONE_PET_QUEUE"]
+  else
+    message = L["ADD_MULTI_PETS_QUEUE1"] .. count .. L["ADD_MULTI_PETS_QUEUE2"]
+  end
+
+  self.Message:SetText(message)
+  self.Dialog:SetAcceptEnabled(count > 0)
+  self.Dialog:RefreshLayout()
+end
+
 function FillLevellingQueueDialog:CreateContent(dialog)
   local content = dialog:GetContentFrame()
+  self.Checkboxes = {}
 
-  self.Message =
-      addon.UI.Base.Label:Create(
-        content,
-        {
-          text = "",
-          justify = "CENTER",
-          color = addon.UI.Theme.Colors.Text,
-        }
-      )
+  local function CreateLabel(text, x, y)
+    local label = addon.UI.Base.Label:Create(content, {
+      text = text,
+      justify = "LEFT",
+      color = addon.UI.Theme.Colors.Text,
+    })
+    label:SetPoint("TOPLEFT", content, "TOPLEFT", x, y)
+    return label
+  end
 
-  self.Message:SetPoint(
-    "TOPLEFT",
-    content,
-    "TOPLEFT",
-    0,
-    0
-  )
+  CreateLabel("Pet selection", 0, 0)
+  CreateLabel("Pet level", 174, 0)
 
-  self.Message:SetPoint(
-    "TOPRIGHT",
-    content,
-    "TOPRIGHT",
-    0,
-    0
-  )
+  for _, filter in ipairs(FILTERS) do
+    local checkbox = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
+    checkbox:SetSize(24, 24)
+    checkbox:SetPoint("TOPLEFT", content, "TOPLEFT", filter.x, filter.y)
+    checkbox:SetChecked(true)
 
+    local label = CreateLabel(filter.text, filter.x + 28, filter.y - 5)
+    checkbox:SetHitRectInsets(0, -math.ceil(label:GetStringWidth()) - 4, 0, 0)
+    checkbox:SetScript("OnClick", function() self:UpdateSelection() end)
+    self.Checkboxes[filter.key] = checkbox
+  end
+
+  self.Message = CreateLabel("", 0, -120)
+  self.Message:SetPoint("TOPRIGHT", content, "TOPRIGHT", 0, -120)
   self.Message:SetJustifyH("CENTER")
   self.Message:SetJustifyV("TOP")
   self.Message:SetWordWrap(true)
@@ -114,11 +147,10 @@ function FillLevellingQueueDialog:Create()
         padding = CONTENT_PADDING,
         bottomSpacing = 0,
         onAccept = function() return self:Fill() end,
-        onCancel =
-            function()
-              self:ClearState()
-              return true
-            end,
+        onCancel = function()
+          self:ClearState()
+          return true
+        end,
         onClose = function() self:ClearState() end,
       })
 
@@ -173,26 +205,13 @@ function FillLevellingQueueDialog:Show()
 
   local dialog = self:Create()
 
-  self.Candidates = candidates
+  self.AllCandidates = candidates
 
-  local message
-
-  if #candidates == 1 then
-    message =
-        L["ADD_ONE_PET_QUEUE"]
-  else
-    message =
-        L["ADD_MULTI_PETS_QUEUE1"]
-        .. #candidates
-        .. L["ADD_MULTI_PETS_QUEUE2"]
+  for _, checkbox in pairs(self.Checkboxes) do
+    checkbox:SetChecked(true)
   end
 
-  self.Message:SetText(
-    message
-    .. "\n\n"
-    .. L["ALL_PETS_ADD_TO_QUEUE"]
-  )
-
+  self:UpdateSelection()
   dialog:Show()
   dialog:RefreshLayout()
 

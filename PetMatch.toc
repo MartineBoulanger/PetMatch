@@ -1,5 +1,5 @@
 ## Interface: 120105,120107
-## Version: 1.24.17
+## Version: 1.24.18
 ## Title: PetMatch
 ## Notes: Advanced pet battle management system.
 ## Author: FwenTheHunter

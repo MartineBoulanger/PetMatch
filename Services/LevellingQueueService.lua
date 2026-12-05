@@ -476,7 +476,7 @@ local function GetLevellingProgress(pet)
   return level + fraction
 end
 
-function LevellingQueueService:GetFillCandidates()
+function LevellingQueueService:GetFillCandidates(filters)
   local petService = addon.Services.PetJournal
 
   if not petService then
@@ -547,7 +547,78 @@ function LevellingQueueService:GetFillCandidates()
     end
   )
 
-  return candidates
+  return self:FilterFillCandidates(candidates, filters)
+end
+
+--------------------------------------------------
+-- Filter fill candidates
+--------------------------------------------------
+function LevellingQueueService:FilterFillCandidates(candidates, filters)
+  -- Preserve the original fill behaviour when no filters are supplied.
+  if type(filters) ~= "table" then
+    return candidates
+  end
+
+  local includeUnique = filters.unique == true
+  local includeDuplicates = filters.duplicates == true
+  local result = {}
+
+  if not includeUnique and not includeDuplicates then
+    return result
+  end
+
+  local function MatchesLevel(level)
+    return (level == 1 and filters.level1 == true)
+        or (level >= 2 and level <= 14 and filters.level2To14 == true)
+        or (level >= 15 and level < MAX_PET_LEVEL and filters.level15To24 == true)
+  end
+
+  local represented = {}
+
+  -- A max-level or already queued pet represents its species.
+  if not (includeUnique and includeDuplicates) then
+    local petService = addon.Services.PetJournal
+    local cache = petService and petService:GetAll() or {}
+
+    for _, pet in pairs(cache) do
+      if type(pet) == "table" and pet.speciesID
+          and (tonumber(pet.level) or 0) >= MAX_PET_LEVEL then
+        represented[pet.speciesID] = true
+      end
+    end
+
+    for _, petGUID in ipairs(self:GetAll()) do
+      local pet = cache[petGUID]
+      if pet and pet.speciesID then
+        represented[pet.speciesID] = true
+      end
+    end
+  end
+
+  -- Candidates are already sorted by levelling progress and quality.
+  -- Classify only pets within the selected level ranges.
+  for _, candidate in ipairs(candidates) do
+    local pet = candidate.pet
+    local level = tonumber(pet.level) or 0
+
+    if MatchesLevel(level) then
+      local speciesID = pet.speciesID
+
+      if includeUnique and includeDuplicates then
+        result[#result + 1] = candidate
+      elseif speciesID then
+        local isUnique = not represented[speciesID]
+        represented[speciesID] = true
+
+        if (isUnique and includeUnique)
+            or (not isUnique and includeDuplicates) then
+          result[#result + 1] = candidate
+        end
+      end
+    end
+  end
+
+  return result
 end
 
 function LevellingQueueService:HasFillCandidates()
