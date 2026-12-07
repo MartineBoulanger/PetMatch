@@ -464,4 +464,11 @@ function SkinManager:ApplyFilterStatusBar(bar)
   end
 end
 
+function SkinManager:ApplyIndependentJournalVisual(kind, visual)
+  local skin = self:Get(self:GetActive())
+  if skin and skin.SkinIndependentJournalVisual then
+    skin:SkinIndependentJournalVisual(kind, visual)
+  end
+end
+
 addon.SkinManager = SkinManager

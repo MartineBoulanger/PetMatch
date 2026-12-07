@@ -4,12 +4,10 @@ local Tooltip = {}
 
 local DEFAULT_WIDTH = 300
 local MIN_HEIGHT = 40
-
 local PADDING_LEFT = 12
 local PADDING_RIGHT = 12
 local PADDING_TOP = 12
 local PADDING_BOTTOM = 12
-
 local TITLE_SPACING = 8
 local LINE_SPACING = 3
 

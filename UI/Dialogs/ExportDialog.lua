@@ -5,6 +5,7 @@ local ExportDialog = {}
 
 local DIALOG_WIDTH = 420
 local INPUT_HEIGHT = 220
+local CONTENT_PADDING = 14
 
 local CONTENT_MARGIN = {
   left = -12,
@@ -12,8 +13,6 @@ local CONTENT_MARGIN = {
   top = 4,
   bottom = 8,
 }
-
-local CONTENT_PADDING = 14
 
 local dialogInstance
 

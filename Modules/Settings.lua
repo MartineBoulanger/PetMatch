@@ -28,6 +28,7 @@ local DEFAULT_SETTINGS = {
   petCardTeamsEnabled = true,
   petCardLevellingQueueEnabled = true,
   petCardTargetEnabled = true,
+  petCardBattleSlotsEnabled = true,
   levellingQueueAutoAddMode = "disabled",
   summonedPetMode = "keep",
   restorePreviousSummonedPet = false,
@@ -145,7 +146,6 @@ function Settings:SetGlobal(key, value)
 end
 
 addon.Settings = Settings
-
 addon.ModuleManager:Register(
   "Settings",
   Settings

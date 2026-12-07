@@ -17,8 +17,6 @@ local Filters = {
 local PET_TYPES = {}
 local PET_SOURCES = {}
 
-local ItemPool = {}
-
 local LastInstalledDataProvider = nil
 local ActiveItems = {}
 local BuildItems = {}
@@ -30,10 +28,8 @@ local NotCollectedFilter = true
 local applyFiltersTimer = nil
 local refreshRequired = false
 local currentFilterBarShown = nil
-local applyFiltersQueued = false
+local immediateApplyTimer = nil
 local restoringSavedFilter = false
-
-local APPLY_FILTERS_DELAY = 0.4
 
 local LEVEL_RANGES = {
   {
@@ -125,12 +121,6 @@ local PET_TYPE_SEARCH_NAMES = {
   [10] = "mechanical",
 }
 
-local PET_TYPE_SEARCH_ALIASES = {
-  dragon = "dragonkin",
-  magical = "magic",
-  water = "aquatic",
-  mech = "mechanical",
-}
 
 local LEVEL_RANGE_KEYS = {}
 for _, range in ipairs(LEVEL_RANGES) do
@@ -238,22 +228,6 @@ local AdvancedSearch = {
   filters = {},
 }
 
-local ADVANCED_SEARCH_FIELDS = {
-  level = "number",
-  health = "number",
-  power = "number",
-  speed = "number",
-
-  rarity = "text",
-  breed = "text",
-  type = "text",
-  expansion = "text",
-
-  favorite = "boolean",
-  canbattle = "boolean",
-  tradable = "boolean",
-  owned = "boolean",
-}
 
 local SAVED_FILTER_VERSION = 1
 
@@ -265,295 +239,34 @@ local PET_TYPE_FILTER_MODES = {
   "takesLessFrom",
 }
 
-local function QueueApplyFilters()
-  if not refreshRequired then
-    return
-  end
-
+local function CancelQueuedApplyFilters()
   if applyFiltersTimer then
     applyFiltersTimer:Cancel()
     applyFiltersTimer = nil
   end
 
-  applyFiltersTimer =
-      C_Timer.NewTimer(
-        APPLY_FILTERS_DELAY,
-
-        function()
-          applyFiltersTimer = nil
-
-          if not refreshRequired then
-            return
-          end
-
-          refreshRequired = false
-
-          FilterExtension:ApplyFilters()
-        end
-      )
-end
-
-local function CancelQueuedApplyFilters()
-  if not applyFiltersTimer then
-    return
+  if immediateApplyTimer then
+    immediateApplyTimer:Cancel()
+    immediateApplyTimer = nil
   end
-
-  applyFiltersTimer:Cancel()
-  applyFiltersTimer = nil
 end
 
 local function QueueImmediateApplyFilters()
-  if applyFiltersQueued then
+  if immediateApplyTimer then
     return
   end
 
-  applyFiltersQueued = true
-
-  C_Timer.After(
-    0,
-    function()
-      applyFiltersQueued = false
-      CancelQueuedApplyFilters()
-      FilterExtension:ApplyFilters()
-    end
-  )
+  immediateApplyTimer = C_Timer.NewTimer(0, function()
+    immediateApplyTimer = nil
+    CancelQueuedApplyFilters()
+    FilterExtension:ApplyFilters()
+  end)
 end
 
-local function TokenizeSearch(text)
-  local tokens = {}
-
-  text = tostring(text or "")
-
-  local index = 1
-  local length = #text
-
-  while index <= length do
-    ------------------------------------------------
-    -- Skip whitespace
-    ------------------------------------------------
-    while index <= length and text:sub(index, index):match("%s") do
-      index = index + 1
-    end
-
-    if index > length then
-      break
-    end
-
-    local startIndex = index
-    local inQuotes = false
-
-    while index <= length do
-      local char = text:sub(index, index)
-
-      if char == '"' then
-        inQuotes = not inQuotes
-      elseif char:match("%s") and not inQuotes then
-        break
-      end
-
-      index = index + 1
-    end
-
-    local token = text:sub(startIndex, index - 1)
-
-    if token ~= "" then
-      tokens[#tokens + 1] = token
-    end
-  end
-
-  return tokens
-end
-
-local function NormalizeExpansionSearch(value)
-  value = string.lower(tostring(value or ""))
-
-  --------------------------------------------------
-  -- Remove spaces, apostrophes and dashes
-  --------------------------------------------------
-  value = value:gsub("[%s'%-]", "")
-
-  return value
-end
-
-local function Unquote(value)
-  value = tostring(value or "")
-
-  if #value >= 2 and value:sub(1, 1) == '"' and value:sub(-1) == '"' then
-    value = value:sub(2, -2)
-  end
-
-  return value
-end
-
-local function NormalizePetTypeSearch(value)
-  value = string.lower(tostring(value or ""))
-  return PET_TYPE_SEARCH_ALIASES[value] or value
-end
-
-local function GetSearchRarityName(rarity)
-  local name = addon.Constants.PET_RARITY_NAMES[tonumber(rarity)]
-
-  if not name then
-    return nil
-  end
-
-  return string.lower(name)
-end
-
-local function ParseBoolean(value)
-  value = string.lower(tostring(value or ""))
-
-  if value == "true" or value == "yes" or value == "1" then
-    return true
-  end
-
-  if value == "false" or value == "no" or value == "0" then
-    return false
-  end
-
-  return nil
-end
-
-local function ParseAdvancedToken(token)
-  local field
-  local value
-  local operator
-
-  field, value = token:match("^([%a_]+)>=(.+)$")
-  if field then
-    operator = ">="
-  end
-
-  if not field then
-    field, value = token:match("^([%a_]+)<=(.+)$")
-    if field then
-      operator = "<="
-    end
-  end
-
-  if not field then
-    field, value = token:match("^([%a_]+)>(.+)$")
-    if field then
-      operator = ">"
-    end
-  end
-
-  if not field then
-    field, value = token:match("^([%a_]+)<(.+)$")
-    if field then
-      operator = "<"
-    end
-  end
-
-  if not field then
-    field, value = token:match("^([%a_]+)=(.+)$")
-    if field then
-      operator = "="
-    end
-  end
-
-  if not field then
-    return nil
-  end
-
-  field = string.lower(field)
-  value = Unquote(value)
-
-  local fieldType = ADVANCED_SEARCH_FIELDS[field]
-
-  if not fieldType then
-    return nil
-  end
-
-  --------------------------------------------------
-  -- Numeric
-  --------------------------------------------------
-  if fieldType == "number" then
-    local number = tonumber(value)
-
-    if number == nil then
-      return nil
-    end
-
-    return {
-      field = field,
-      type = fieldType,
-      operator = operator,
-      value = number,
-    }
-  end
-
-  --------------------------------------------------
-  -- Boolean
-  --------------------------------------------------
-  if fieldType == "boolean" then
-    if operator ~= "=" then
-      return nil
-    end
-
-    local boolean = ParseBoolean(value)
-
-    if boolean == nil then
-      return nil
-    end
-
-    return {
-      field = field,
-      type = fieldType,
-      operator = operator,
-      value = boolean,
-    }
-  end
-
-  --------------------------------------------------
-  -- Text
-  --------------------------------------------------
-  if fieldType == "text" then
-    if operator ~= "=" then
-      return nil
-    end
-
-    value = string.lower(tostring(value or ""))
-
-    if value == "" then
-      return nil
-    end
-
-    return {
-      field = field,
-      type = fieldType,
-      operator = operator,
-      value = value,
-    }
-  end
-
-  return nil
-end
-
-local function ParseAdvancedSearch(text)
-  text = tostring(text or "")
-
-  local nativeTerms = {}
-  local filters = {}
-
-  local tokens = TokenizeSearch(text)
-
-  for _, token in ipairs(tokens) do
-    local filter = ParseAdvancedToken(token)
-
-    if filter then
-      filters[#filters + 1] = filter
-    else
-      nativeTerms[#nativeTerms + 1] = token
-    end
-  end
-
-  return {
-    rawText = text,
-    nativeText = table.concat(nativeTerms, " "),
-    filters = filters,
-  }
-end
+local ParseAdvancedSearch = addon.PetJournalModules.SearchEngine.ParseAdvancedSearch
+local NormalizeExpansionSearch = addon.PetJournalModules.SearchEngine.NormalizeExpansionSearch
+local NormalizePetTypeSearch = addon.PetJournalModules.SearchEngine.NormalizePetTypeSearch
+local GetSearchRarityName = addon.PetJournalModules.SearchEngine.GetSearchRarityName
 
 local function CopyFilterSelections(source)
   local result = {}
@@ -1103,10 +816,7 @@ local function HasSelection(filter, options)
 end
 
 local function MatchesFilter(filter, options, value)
-  if not HasSelection(
-        filter,
-        options
-      ) then
+  if not HasSelection(filter, options) then
     return true
   end
 
@@ -1128,8 +838,7 @@ local function Toggle(filter, key, onChanged)
 end
 
 local function AddCheckAllButtons(submenu, filter, options, onChanged)
-  local checkAllButton =
-      submenu:CreateButton(CHECK_ALL)
+  local checkAllButton = submenu:CreateButton(CHECK_ALL)
 
   checkAllButton:SetResponder(
     function()
@@ -1149,8 +858,7 @@ local function AddCheckAllButtons(submenu, filter, options, onChanged)
     end
   )
 
-  local uncheckAllButton =
-      submenu:CreateButton(UNCHECK_ALL)
+  local uncheckAllButton = submenu:CreateButton(UNCHECK_ALL)
 
   uncheckAllButton:SetResponder(
     function()
@@ -1328,8 +1036,7 @@ local function GetLevelRangeKey(level)
   end
 
   for _, range in ipairs(LEVEL_RANGES) do
-    if level >= range.min
-        and level <= range.max then
+    if level >= range.min and level <= range.max then
       return range.key
     end
   end
@@ -1340,9 +1047,7 @@ end
 local function GetRaidMarkerTexture(tagID)
   tagID = tonumber(tagID)
 
-  if not tagID
-      or tagID < 1
-      or tagID > 8 then
+  if not tagID or tagID < 1 or tagID > 8 then
     return nil
   end
 
@@ -1377,8 +1082,7 @@ local function GetPetTagFilterValue(petGUID)
   end
 
   local tagService =
-      addon.Services
-      and addon.Services.PetTag
+      addon.Services and addon.Services.PetTag
 
   if not tagService then
     return "none"
@@ -1418,9 +1122,7 @@ local function CreateExpansionMenu(owner, root)
     addon.Constants.EXPANSION_NAMES
   )
 
-  for _, expansion in ipairs(
-    addon.Constants.EXPANSION_NAMES
-  ) do
+  for _, expansion in ipairs(addon.Constants.EXPANSION_NAMES) do
     submenu:CreateCheckbox(
       expansion,
 
@@ -2111,12 +1813,8 @@ local function PopulateSortData(item)
   --------------------------------------------------
   -- Favorites
   --------------------------------------------------
-  if SortOptions.favoritesFirst then
-    item.isFavorite = item.petID ~= nil
-        and C_PetJournal.PetIsFavorite(item.petID) == true
-  else
-    item.isFavorite = false
-  end
+  item.isFavorite = item.petID ~= nil
+      and C_PetJournal.PetIsFavorite(item.petID) == true
 
   --------------------------------------------------
   -- Expansion
@@ -2475,65 +2173,16 @@ local function CreateUnifiedSortMenu(root)
   )
 end
 
-local function AcquireItem()
-  local item = table.remove(ItemPool)
-
-  if not item then
-    item = {}
-  end
-
-  return item
-end
-
-local function ReleaseItemList(list)
-  for index = 1, #list do
-    local item = list[index]
-
-    wipe(item)
-
-    ItemPool[#ItemPool + 1] = item
-
-    list[index] = nil
-  end
-end
-
-local function HaveSameItems(previous, current)
-  if #previous ~= #current then
-    return false
-  end
-
-  for index = 1, #current do
-    local oldItem = previous[index]
-    local newItem = current[index]
-
-    if oldItem.petID ~= newItem.petID
-        or oldItem.speciesID ~= newItem.speciesID
-        or oldItem.index ~= newItem.index
-        or oldItem.name ~= newItem.name
-        or oldItem.level ~= newItem.level
-        or oldItem.rarity ~= newItem.rarity
-        or oldItem.petType ~= newItem.petType
-        or oldItem.isOwned ~= newItem.isOwned
-        or oldItem.isFavorite ~= newItem.isFavorite
-        or oldItem.health ~= newItem.health
-        or oldItem.power ~= newItem.power
-        or oldItem.speed ~= newItem.speed
-        or oldItem.isInTeam ~= newItem.isInTeam then
-      return false
-    end
-  end
-
-  return true
-end
+local AcquireItem = addon.PetJournalModules.DataProvider.AcquireItem
+local ReleaseItemList = addon.PetJournalModules.DataProvider.ReleaseItemList
+local HaveSameItems = addon.PetJournalModules.DataProvider.HaveSameItems
 
 function FilterExtension:RequestRefresh()
   refreshRequired = true
 
-  if type(PetJournal_UpdatePetList) ~= "function" then
-    return
-  end
-
-  PetJournal_UpdatePetList()
+  -- Custom filters read the current journal API directly. A native
+  -- provider rebuild before applying them is not required.
+  QueueImmediateApplyFilters()
 end
 
 local function GetPetTypeFilterDisplayMode()
@@ -3060,35 +2709,17 @@ function FilterExtension:GetActiveSortNames()
 end
 
 function FilterExtension:LayoutPetList(filterBarShown)
-  if not PetJournal or not PetJournal.ScrollBox
+  if not PetJournal or not addon.PetJournalModules.Independent:Ensure()
       or not PetJournal.LeftInset then
     return
   end
 
   currentFilterBarShown = filterBarShown
 
-  local scrollBox = PetJournal.ScrollBox
-
-  scrollBox:ClearAllPoints()
-
-  local layoutOffset = GetPetTypeFilterLayoutOffset()
-
-  scrollBox:SetPoint(
-    "TOPLEFT",
-    PetJournal.LeftInset,
-    "TOPLEFT",
-    3,
-    (currentFilterBarShown and PET_LIST_FILTERED_TOP_OFFSET
-      or PET_LIST_NORMAL_TOP_OFFSET)
-    + layoutOffset
-  )
-
-  scrollBox:SetPoint(
-    "BOTTOMRIGHT",
-    PetJournal.LeftInset,
-    "BOTTOMRIGHT",
-    -2,
-    3
+  local topOffset = (currentFilterBarShown and PET_LIST_FILTERED_TOP_OFFSET
+    or PET_LIST_NORMAL_TOP_OFFSET) + GetPetTypeFilterLayoutOffset()
+  addon.PetJournalModules.Layout.ApplyFilterAnchors(
+    addon.PetJournalModules.Independent:Ensure(), PetJournal.LeftInset, topOffset
   )
 end
 
@@ -3143,7 +2774,7 @@ function FilterExtension:CreatePetTypeFilterBar()
   )
 
   frame:SetFrameLevel(
-    PetJournal.ScrollBox:
+    addon.PetJournalModules.Independent:Ensure():
     GetFrameLevel()
     + 20
   )
@@ -3196,7 +2827,7 @@ function FilterExtension:CreateFilterBar()
   )
 
   bar:SetFrameLevel(
-    PetJournal.ScrollBox:GetFrameLevel()
+    addon.PetJournalModules.Independent:Ensure():GetFrameLevel()
     + 20
   )
 
@@ -3611,7 +3242,7 @@ end
 
 function FilterExtension:Refresh()
   if not PetJournal
-      or not PetJournal.ScrollBox then
+      or not addon.PetJournalModules.Independent:Ensure() then
     return
   end
 
@@ -3902,7 +3533,7 @@ end
 
 local function AddPetItem(
     items, index, petID, speciesID,
-    isOwned, level, name, petType
+    isOwned, level, name, petType, icon, favorite, customName, canBattle
 )
   local rarity = 0
 
@@ -3913,12 +3544,16 @@ local function AddPetItem(
 
   local item = AcquireItem()
 
+  item.customName = customName
+  item.icon = icon
+  item.isFavorite = favorite
   item.index = index
   item.petID = petID
   item.speciesID = speciesID
   item.name = tostring(name or "")
   item.nameLower = string.lower(item.name)
   item.isOwned = isOwned == true
+  item.canBattle = canBattle == true
   item.level = tonumber(level) or 0
   item.rarity = tonumber(rarity) or 0
   item.petType = tonumber(petType) or 0
@@ -3927,15 +3562,22 @@ local function AddPetItem(
 end
 
 function FilterExtension:ApplyFilters()
-  if not PetJournal or not PetJournal.ScrollBox then
+  if not PetJournal or not addon.PetJournalModules.Independent:Ensure() then
     return
   end
 
+  if not PetJournal:IsVisible() then
+    refreshRequired = true; return
+  end
+
+  refreshRequired = false
+  CancelQueuedApplyFilters()
   ReleaseItemList(BuildItems)
 
   local items = BuildItems
   local petCount = C_PetJournal.GetNumPets()
   local typeFilter = addon.Services.PetTypeFilter
+  local searchText = string.lower(AdvancedSearch.nativeText or "")
 
   for index = 1, petCount do
     local petID,
@@ -3955,31 +3597,22 @@ function FilterExtension:ApplyFilters()
     canBattle,
     tradable = C_PetJournal.GetPetInfoByIndex(index)
 
-    local searchText = string.lower(
-      AdvancedSearch.nativeText or ""
-    )
-
     local matchesSearch = true
 
     if searchText ~= "" then
-      local petName = string.lower(name or "")
-      local customName = string.lower(_customName or "")
-      local sourceText = string.lower(_sourceText or "")
-      local description = string.lower(_description or "")
-
       matchesSearch =
-          string.find(petName, searchText, 1, true) ~= nil
-          or string.find(customName, searchText, 1, true) ~= nil
-          or string.find(sourceText, searchText, 1, true) ~= nil
-          or string.find(description, searchText, 1, true) ~= nil
+          string.find(string.lower(name or ""), searchText, 1, true) ~= nil
+          or string.find(string.lower(_customName or ""), searchText, 1, true) ~= nil
+          or string.find(string.lower(_sourceText or ""), searchText, 1, true) ~= nil
+          or string.find(string.lower(_description or ""), searchText, 1, true) ~= nil
           or addon.AbilitySearch:MatchesSpecies(
             speciesID,
             searchText
           )
     end
 
-    local matchesPetMatchFilter =
-        self:MatchesPet(
+    local matchesPetMatchFilter = matchesSearch
+        and self:MatchesPet(
           petID,
           speciesID,
           isOwned,
@@ -4002,7 +3635,7 @@ function FilterExtension:ApplyFilters()
     if matchesSearch and matchesPetMatchFilter then
       AddPetItem(
         items, index, petID, speciesID,
-        isOwned, level, name, petType
+        isOwned, level, name, petType, _icon, favorite, _customName, canBattle
       )
     end
   end
@@ -4012,7 +3645,7 @@ function FilterExtension:ApplyFilters()
   --------------------------------------------------
   SortItems(items)
 
-  local scrollBox = PetJournal.ScrollBox
+  local scrollBox = addon.PetJournalModules.Independent:Ensure()
   local resultsUnchanged = HaveSameItems(ActiveItems, items)
 
   if resultsUnchanged
@@ -4020,6 +3653,9 @@ function FilterExtension:ApplyFilters()
       and scrollBox:GetDataProvider() == LastInstalledDataProvider then
     -- The visible results are already correct.
     ReleaseItemList(BuildItems)
+    scrollBox:ForEachFrame(function(button)
+      if button.PetMatchItem then addon.PetJournalModules.Independent:Bind(button, button.PetMatchItem) end
+    end)
     self:UpdateFilterBar(#ActiveItems)
     return
   end
@@ -4039,7 +3675,8 @@ function FilterExtension:ApplyFilters()
   -- Only after this point is the old provider no
   -- longer the active one for the ScrollBox.
   --------------------------------------------------
-  PetJournal.ScrollBox:SetDataProvider(
+
+  addon.PetJournalModules.Independent:Ensure():SetDataProvider(
     dataProvider,
     ScrollBoxConstants.RetainScrollPosition
   )
@@ -4069,39 +3706,7 @@ function FilterExtension:GetSearchText()
 end
 
 function FilterExtension:HookPetJournal()
-  if self.PetJournalHooked then
-    return
-  end
-
-  if type(PetJournal_UpdatePetList) ~= "function" then
-    return
-  end
-
-  self.PetJournalHooked = true
-
-  hooksecurefunc(
-    "PetJournal_UpdatePetList",
-    function()
-      if restoringSavedFilter then
-        return
-      end
-
-      local scrollBox = PetJournal and PetJournal.ScrollBox
-
-      if not scrollBox then
-        return
-      end
-
-      if scrollBox:GetDataProvider() == LastInstalledDataProvider then
-        return
-      end
-
-      -- Restore PetMatch's filtered list synchronously
-      -- after Blizzard updates its data provider.
-      CancelQueuedApplyFilters()
-      FilterExtension:ApplyFilters()
-    end
-  )
+  addon.PetJournalModules.Independent:Ensure()
 end
 
 function FilterExtension:HookSearchBox()
@@ -4176,7 +3781,8 @@ function FilterExtension:Initialize()
         end
         FilterExtension:HookPetJournal()
         FilterExtension:HookSearchBox()
-        QueueApplyFilters()
+        -- Collection service emits PET_JOURNAL_UPDATED after its scan.
+        -- Do not rebuild twice for the same native event.
       end
     end
   )

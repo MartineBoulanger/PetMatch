@@ -498,6 +498,15 @@ function PetCard:SetOwner(owner, anchor)
 
   local frame = self.Frame
 
+  -- Keep the card above modal dialogs, without changing ordinary hover layering.
+  local ownerStrata = owner:GetFrameStrata()
+  local strata = (ownerStrata == "FULLSCREEN_DIALOG" or ownerStrata == "FULLSCREEN"
+      or ownerStrata == "TOOLTIP") and "TOOLTIP" or "DIALOG"
+  frame:SetFrameStrata(strata)
+  if self.CloseButton then
+    self.CloseButton:SetFrameStrata(strata)
+  end
+
   frame:ClearAllPoints()
 
   anchor = anchor or "ANCHOR_RIGHT"

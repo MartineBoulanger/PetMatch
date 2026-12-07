@@ -373,7 +373,6 @@ function Profiles:SetCurrentProfile(name)
 end
 
 addon.Profiles = Profiles
-
 addon.ModuleManager:Register(
   "Profiles",
   Profiles

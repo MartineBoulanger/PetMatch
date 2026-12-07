@@ -1,9 +1,11 @@
 local _, addon = ...
 
 local L = addon.L
+
 local DeleteTeamDialog = {}
 
 local DIALOG_WIDTH = 384
+local CONTENT_PADDING = 14
 
 local CONTENT_MARGIN = {
   left = -12,
@@ -11,8 +13,6 @@ local CONTENT_MARGIN = {
   top = 4,
   bottom = 8,
 }
-
-local CONTENT_PADDING = 14
 
 local dialogInstance
 

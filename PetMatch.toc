@@ -1,5 +1,5 @@
 ## Interface: 120105,120107
-## Version: 1.24.18
+## Version: 1.25.0
 ## Title: PetMatch
 ## Notes: Advanced pet battle management system.
 ## Author: FwenTheHunter
@@ -20,18 +20,18 @@
 
 PetMatch.lua
 
-Localization\Localization.lua
-Localization\enUS.lua
-Localization\deDE.lua 
-Localization\esES.lua
-Localization\esMX.lua
-Localization\frFR.lua
-Localization\itIT.lua
-Localization\koKR.lua
-Localization\ptBR.lua
-Localization\ruRU.lua
-Localization\zhCN.lua
-Localization\zhTW.lua
+Localization/Localization.lua
+Localization/enUS.lua
+Localization/deDE.lua 
+Localization/esES.lua
+Localization/esMX.lua
+Localization/frFR.lua
+Localization/itIT.lua
+Localization/koKR.lua
+Localization/ptBR.lua
+Localization/ruRU.lua
+Localization/zhCN.lua
+Localization/zhTW.lua
 
 Core/Constants.lua
 Core/Logger.lua
@@ -112,6 +112,7 @@ UI/Components/AccordionHeader.lua
 UI/Components/DragCursor.lua
 UI/Components/DragDrop.lua
 UI/Components/LevellingQueueDrag.lua
+UI/Components/PetRow.lua
 UI/Components/LevellingQueueRow.lua
 UI/Components/ScrollBox.lua
 UI/Components/PetSlot.lua
@@ -169,9 +170,19 @@ UI/Views/TeamList.lua
 UI/Views/Panels.lua
 UI/Views/TeamSetupPanel.lua
 
+Modules/PetJournal/Layout.lua
+Modules/PetJournal/Independent.xml
+Modules/PetJournal/SlotVisual.lua
+Modules/PetJournal/Independent.lua
+Modules/PetJournal/BattleSlots.lua
+Modules/PetJournal/SearchEngine.lua
+Modules/PetJournal/DataProvider.lua
+Modules/PetJournal/RefreshManager.lua
+
 # Modules/Slash.lua
 Modules/PetList.lua
 Modules/AbilitySearch.lua
 Modules/PetJournalFilterExtension.lua
 Modules/PetConfirmation.lua
+
 Core/Addon.lua

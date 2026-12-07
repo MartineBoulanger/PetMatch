@@ -1,7 +1,9 @@
 local _, addon = ...
 
 local L = addon.L
+
 local PetTooltip = {}
+
 local Card
 
 PetTooltip.Pinned = false
@@ -21,6 +23,7 @@ local VALID_SOURCES = {
   teams = true,
   queue = true,
   targets = true,
+  battleSlots = true,
 }
 
 local function GetInteractionMode()
@@ -58,6 +61,10 @@ local function AllowsSource(source)
 
   if source == "queue" then
     return addon.Settings:Get("petCardLevellingQueueEnabled") ~= false
+  end
+
+  if source == "battleSlots" then
+    return addon.Settings:Get("petCardBattleSlotsEnabled") ~= false
   end
 
   if source == "targets" then
@@ -449,9 +456,19 @@ function PetTooltip:Attach(frame, provider, anchor, source, highlightProvider)
 end
 
 function PetTooltip:OnSettingChanged(key)
+  if key == "petCardBattleSlotsEnabled" then
+    if not AllowsSource("battleSlots") and Card and Card.Owner
+        and Card.Owner.__PetMatchTooltipSource == "battleSlots" then
+      self:Unpin()
+    end
+
+    return
+  end
+  
   if key ~= "petCardInteractionMode" then
     return
   end
+
   self:Unpin()
 end
 

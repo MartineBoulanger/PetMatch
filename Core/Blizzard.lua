@@ -26,6 +26,20 @@ local function UpdateLoadoutTitle(team)
   titleText:SetText(title)
 end
 
+local function GetPetButtonTooltipValue(control)
+  if type(control.petID) == "string" and control.petID ~= "" then
+    return "petGUID", control.petID
+  end
+
+  local speciesID = tonumber(control.speciesID)
+
+  if speciesID then
+    return "speciesID", speciesID
+  end
+
+  return nil
+end
+
 local function GetSearchAbilityHighlights(control)
   if not PetJournal or not PetJournal.searchBox then
     return nil
@@ -96,6 +110,14 @@ local function UpdatePetMatchLayering()
 end
 
 local function SchedulePetMatchLayering()
+  if InCombatLockdown() then
+    return
+  end
+
+  if not PetJournal or not PetJournal:IsVisible() then
+    return
+  end
+
   if layeringUpdatePending then
     return
   end
@@ -104,6 +126,15 @@ local function SchedulePetMatchLayering()
 
   C_Timer.After(0, function()
     layeringUpdatePending = false
+
+    if InCombatLockdown() then
+      return
+    end
+
+    if not PetJournal or not PetJournal:IsVisible() then
+      return
+    end
+
     UpdatePetMatchLayering()
   end)
 end
@@ -330,7 +361,7 @@ local function UpdatePetLoadoutRarityColors()
   for slot = 1, 3 do
     local petGUID = C_PetJournal.GetPetLoadOutInfo(slot)
 
-    local slotFrame = _G["PetJournalLoadoutPet" .. slot]
+    local slotFrame = _G["PetMatchLoadoutPet" .. slot]
 
     if slotFrame and slotFrame.name then
       local color = nil
@@ -415,6 +446,7 @@ function Blizzard:Initialize()
   end
 
   self.Hooked = true
+  addon.PetJournalModules.Independent:Ensure()
 
   local teamSetupPanel = addon.UI and addon.UI.Views
       and addon.UI.Views.TeamSetupPanel
@@ -496,30 +528,15 @@ function Blizzard:Initialize()
     end
   )
 
-  hooksecurefunc(
-    "PetJournal_InitPetButton",
-    function(button)
-      addon.UI.Components.PetTooltip:Attach(
-        button,
-        function(control)
-          if type(control.petID) == "string" and control.petID ~= "" then
-            return "petGUID", control.petID
-          end
-
-          local speciesID = tonumber(control.speciesID)
-
-          if speciesID then
-            return "speciesID", speciesID
-          end
-
-          return nil
-        end,
-        "ANCHOR_RIGHT",
-        "petList",
-        GetSearchAbilityHighlights
-      )
-    end
-  )
+  addon.PetJournalModules.Independent.AttachTooltip = function(_, button)
+    addon.UI.Components.PetTooltip:Attach(
+      button,
+      GetPetButtonTooltipValue,
+      "ANCHOR_RIGHT",
+      button.slotIndex and "battleSlots" or "petList",
+      GetSearchAbilityHighlights
+    )
+  end
 
   if addon.Services.PetBattleTarget then
     addon.Services.PetBattleTarget:Initialize()

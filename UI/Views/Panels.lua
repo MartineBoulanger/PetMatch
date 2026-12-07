@@ -872,3 +872,4 @@ function Panels:Refresh()
 end
 
 addon.UI.Views.Panels = Panels
+

@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local L = addon.L
+
 local Button = {}
 
 function Button:Create(parent, options)

@@ -183,13 +183,13 @@ function TeamList:RegisterEvents()
 
   if not self.LoadoutMonitorRegistered then
     self.LoadoutMonitorRegistered = true
-
-    addon.EventBus:Register(
-      addon.Events.CURRENT_TEAM_DIRTY_CHANGED,
-      function()
-        self:Refresh()
+    addon.EventBus:Register(addon.Events.CURRENT_TEAM_DIRTY_CHANGED, function()
+      if not self.Frame then return end
+      -- Keep saved pet visuals current without recreating cards or folders.
+      for _, card in ipairs(self.Frame.cards) do
+        if card.Team then card:SetTeam(card.Team) end
       end
-    )
+    end)
   end
 
   addon.EventBus:Register(
@@ -1019,3 +1019,5 @@ function TeamList:Refresh()
 end
 
 addon.UI.Views.TeamList = TeamList
+
+

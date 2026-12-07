@@ -538,6 +538,7 @@ L["JOURNAL_LIST"] = "Lista do Diário de Mascotes"
 L["TEAM_PETS"] = "Mascotes da equipe"
 L["QUEUE_PETS"] = "Mascotes na fila de nivelamento"
 L["TARGET_PETS"] = "Selecionar mascotes do card de equipe"
+L["PET_BATTLE_SLOTS"] = "Espaços de Batalha de Mascotes"
 L["QUEUE_DESCRIPTION"] =
 "Escolha se mascotes de batalha recém-adquiridos abaixo do nível 25 serão adicionados automaticamente à fila de nivelamento."
 L["AUTO_ADD_PET"] = "Adicionar novos mascotes automaticamente"

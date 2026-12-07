@@ -206,5 +206,4 @@ if addon.EventBus and addon.Events then
   )
 end
 
-
 _G.PetMatch = addon

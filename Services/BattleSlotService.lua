@@ -1,7 +1,9 @@
 local _, addon = ...
 
 local L = addon.L
+
 local BattleSlotService = {}
+
 BattleSlotService.LoadGeneration = 0
 BattleSlotService.IsLoadingTeam = false
 
@@ -57,11 +59,14 @@ local function ApplyAbilities(pets, abilities)
 
     if petGUID
         and type(slotAbilities) == "table" then
+      local currentPet, a1, a2, a3 = C_PetJournal.GetPetLoadOutInfo(teamSlot)
+      local current = { a1, a2, a3 }
+
       for abilitySlot = 1, 3 do
         local abilityID =
             slotAbilities[abilitySlot]
 
-        if abilityID then
+        if currentPet == petGUID and abilityID and current[abilitySlot] ~= abilityID then
           C_PetJournal.SetAbility(
             teamSlot,
             abilitySlot,
@@ -191,26 +196,6 @@ function BattleSlotService:SetSlot(slot, petGUID)
   )
 
   return true
-end
-
-function BattleSlotService:Debug()
-  for i = 1, 3 do
-    local guid = self:GetSlot(i)
-
-    if guid then
-      addon.Logger:INFO(
-        L["INFO_SLOT"],
-        i,
-        guid
-      )
-    else
-      addon.Logger:INFO(
-        L["INFO_SLOT"],
-        i,
-        L["EMPTY"]
-      )
-    end
-  end
 end
 
 function BattleSlotService:ResolveSpecialSlot(specialSlot, slot, usedPetGUIDs)
@@ -829,11 +814,11 @@ function BattleSlotService:LoadPets(pets, abilities, specialSlots, preserveCurre
         )
       end
 
-      C_PetJournal.SetPetLoadOutInfo(
-        slot,
-        petGUID
-      )
+      if C_PetJournal.GetPetLoadOutInfo(slot) ~= petGUID then
+        C_PetJournal.SetPetLoadOutInfo(slot, petGUID)
+      end
 
+      -- Count resolved slots, including already-correct pets.
       changedSlots = changedSlots + 1
     end
   end
@@ -864,13 +849,6 @@ function BattleSlotService:LoadPets(pets, abilities, specialSlots, preserveCurre
     end
 
     return false, L["NO_PETS_ERROR"]
-  end
-
-  --------------------------------------------------
-  -- Refresh Blizzard loadout UI
-  --------------------------------------------------
-  if type(PetJournal_UpdatePetLoadOut) == "function" then
-    PetJournal_UpdatePetLoadOut()
   end
 
   --------------------------------------------------

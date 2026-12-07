@@ -13,6 +13,7 @@ local INVALID_BREEDS = {
 }
 
 local BREED_IDS = {}
+
 for breedID, breedName in pairs(addon.Constants.PET_BREED_NAMES) do
   BREED_IDS[breedName] = breedID
 end

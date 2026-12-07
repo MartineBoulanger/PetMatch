@@ -217,7 +217,7 @@ function RandomPetsButton:Create()
     "ADD"
   )
 
-  local lastSlot = _G.PetJournalLoadoutPet3
+  local lastSlot = _G.PetMatchLoadoutPet3
 
   if lastSlot then
     button:SetPoint(

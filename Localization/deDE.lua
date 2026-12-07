@@ -537,6 +537,7 @@ L["JOURNAL_LIST"] = "Haustierführerliste"
 L["TEAM_PETS"] = "Team Haustiere"
 L["QUEUE_PETS"] = "Levelwarteschlangehaustiere"
 L["TARGET_PETS"] = "Haustiere der Ziel-Teamkarte"
+L["PET_BATTLE_SLOTS"] = "Haustierkampf-Plätze"
 L["QUEUE_DESCRIPTION"] =
 "Wähle aus, ob neu erhaltene Kampfhaustiere unter Stufe 25 automatisch zu der Levelwarteschlange hinzugefügt werden."
 L["AUTO_ADD_PET"] = "Automatisch neue Haustiere hinzufügen"

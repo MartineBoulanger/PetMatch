@@ -1,14 +1,13 @@
 local _, addon = ...
 
 local L = addon.L
+
 local TeamCard = {}
 local PendingTargetNames = {}
 
 local CARD_WIDTH = 230
-
 local CARD_HEIGHT_NORMAL = 28
 local CARD_HEIGHT_LARGE = 34
-
 local SLOT_SPACING = 0
 local SLOT_START_X = 2
 
@@ -770,16 +769,7 @@ function TeamCard:Create(parent, team, folderColor)
       return
     end
 
-    addon.Settings:Set("selectedTeamID", team.id)
-
-    addon.EventBus:Fire(
-      addon.Events.TEAM_SELECTED,
-      team,
-      self
-    )
-
-    addon.Services.LoadoutMonitor:
-        ScheduleCheck()
+    -- TeamService:Load owns selection and TEAM_LOADED notification.
   end)
 
   frame:SetTeam(team)

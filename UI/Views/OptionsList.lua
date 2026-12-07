@@ -13,7 +13,7 @@ local DUPLICATE_SECTION_HEIGHT = 104
 local BREED_SECTION_HEIGHT = 104
 local PET_LIST_SECTION_HEIGHT = 86
 local PET_CARD_SECTION_HEIGHT = 104
-local PET_CARD_VISIBILITY_SECTION_HEIGHT = 126
+local PET_CARD_VISIBILITY_SECTION_HEIGHT = 146
 local PET_CARD_BACKGROUND_SECTION_HEIGHT = 146
 local LEVELLING_QUEUE_SECTION_HEIGHT = 96
 local SUMMONED_PET_SECTION_HEIGHT = 104
@@ -95,7 +95,8 @@ function OptionsList:RegisterEvents()
       elseif key == "petCardPetListEnabled"
           or key == "petCardTeamsEnabled"
           or key == "petCardLevellingQueueEnabled"
-          or key == "petCardTargetEnabled" then
+          or key == "petCardTargetEnabled"
+          or key == "petCardBattleSlotsEnabled" then
         self:RefreshPetCardVisibilityMode()
       elseif key == "ui.petCardBackground" then
         self:RefreshPetCardBackgroundMode()
@@ -182,6 +183,7 @@ function OptionsList:ClearItems()
   self.PetCardTeamsCheckbox = nil
   self.PetCardLevellingQueueCheckbox = nil
   self.PetCardTargetsCheckbox = nil
+  self.PetCardBattleSlotsCheckbox = nil
 
   -- Pet Card Background Option
   self.PetCardBackgroundAccordion = nil
@@ -1063,6 +1065,11 @@ function OptionsList:BuildPetCardVisibilityOptions(parent)
     4
   )
 
+  self.PetCardBattleSlotsCheckbox = self:CreateCheckbox(
+    parent, L["PET_BATTLE_SLOTS"], "petCardBattleSlotsEnabled"
+  )
+  self.PetCardBattleSlotsCheckbox:SetPoint("TOPLEFT", self.PetCardTargetsCheckbox, "BOTTOMLEFT", 0, 4)
+
   self:RefreshPetCardVisibilityMode()
 end
 
@@ -1867,6 +1874,10 @@ function OptionsList:RefreshPetCardVisibilityMode()
     self.PetCardLevellingQueueCheckbox:SetChecked(
       addon.Settings:Get("petCardLevellingQueueEnabled") ~= false
     )
+  end
+
+  if self.PetCardBattleSlotsCheckbox then
+    self.PetCardBattleSlotsCheckbox:SetChecked(addon.Settings:Get("petCardBattleSlotsEnabled") ~= false)
   end
 
   if self.PetCardTargetsCheckbox then

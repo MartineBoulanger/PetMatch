@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local L = addon.L
+
 local TeamStatisticsMenu = {}
 
 function TeamStatisticsMenu:Show(rootDescription, team)

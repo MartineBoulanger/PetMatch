@@ -837,3 +837,4 @@ function LevellingQueuePanel:RegisterEvents()
 end
 
 addon.UI.Views.LevellingQueuePanel = LevellingQueuePanel
+

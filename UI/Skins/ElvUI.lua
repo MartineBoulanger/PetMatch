@@ -2087,4 +2087,49 @@ function ElvUISkin:SkinFilterStatusBar(bar)
   end
 end
 
+function ElvUISkin:SkinIndependentJournalVisual(kind, visual)
+  if not visual or visual.PetMatchIndependentSkinned or not self:IsAvailable() then return end
+  
+  if kind == "row" or kind == "slot" then
+    self:SkinLevellingQueueRow(visual)
+    visual.BackgroundGradient:Hide()
+    visual.Highlight:SetAlpha(0)
+    if kind == "row" then
+      local frame = visual.Frame
+      frame:HookScript("OnEnter", function(self)
+        self:SetBackdropBorderColor(0.15, 0.55, 1, 1)
+      end)
+      frame:HookScript("OnLeave", function(self)
+        self:SetBackdropBorderColor(0, 0, 0, 1)
+      end)
+      frame:HookScript("OnHide", function(self)
+        self:SetBackdropBorderColor(0, 0, 0, 1)
+      end)
+    end
+    visual.FlatIconBorder = addon.UI.Components.PetRow:CreateFlatIconBorder(visual.Frame, visual.Icon, visual.IconBorder)
+  elseif kind == "ability" then
+    visual.FlatIconBorder = addon.UI.Components.PetRow:CreateFlatIconBorder(visual, visual.icon, visual.border)
+  elseif kind == "picker" then
+    self:SkinBackdrop(visual)
+    visual:SetBackdropColor(.06, .06, .06, 1)
+  elseif kind == "xp" then
+    local track = visual:GetParent()
+    for _, texture in ipairs(track.PetMatchDefaultXPTextures or {}) do
+      texture:Hide()
+    end
+    visual:ClearAllPoints()
+    visual:SetPoint("TOPLEFT", track, "TOPLEFT", 1, -1)
+    visual:SetPoint("BOTTOMRIGHT", track, "BOTTOMRIGHT", -1, 1)
+    local background = track:CreateTexture(nil, "BACKGROUND")
+    background:SetAllPoints(visual)
+    self:SkinLevellingXPBar({ XPBar = visual, XPBarBackground = background, XPText = visual.text })
+  elseif kind == "xp" then
+    visual:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    visual:SetStatusBarColor(.15, .55, 1, 1)
+  else
+    return
+  end
+  visual.PetMatchIndependentSkinned = true
+end
+
 addon.SkinManager:Register("elvui", ElvUISkin)

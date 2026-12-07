@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local PetTypeFilterService = {}
+
 PetTypeFilterService.Initialized = false
 
 --------------------------------------------------

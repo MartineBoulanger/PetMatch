@@ -1,7 +1,9 @@
 local _, addon = ...
 
 local L = addon.L
+
 local LevellingQueueRow = {}
+
 LevellingQueueRow.__index = LevellingQueueRow
 
 local ROW_HEIGHT = 48
@@ -73,13 +75,9 @@ function LevellingQueueRow:Create(parent, list)
 
   instance.List = list
 
-  local frame =
-      CreateFrame(
-        "Button",
-        nil,
-        parent,
-        "BackdropTemplate"
-      )
+  local visual = addon.UI.Components.PetRow:Create(parent)
+  for key, value in pairs(visual) do instance[key] = value end
+  local frame = instance.Frame
 
   frame:SetHeight(
     ROW_HEIGHT
@@ -97,185 +95,15 @@ function LevellingQueueRow:Create(parent, list)
   --------------------------------------------------
   -- Blizzard-style row
   --------------------------------------------------
-  frame:SetBackdrop({
-    bgFile = "Interface\\FrameGeneral\\UI-Background-Marble",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile = true,
-    tileSize = 128,
-    edgeSize = 8,
-    insets = {
-      left = 3,
-      right = 3,
-      top = 3,
-      bottom = 3,
-    },
-  })
-
-  frame:SetBackdropBorderColor(0.35, 0.35, 0.35, 1)
-
-  instance.BackgroundGradient = frame:CreateTexture(
-    nil,
-    "BACKGROUND",
-    nil,
-    1
-  )
-
-  instance.BackgroundGradient:SetPoint("TOPLEFT", 1, -1)
-  instance.BackgroundGradient:SetPoint("BOTTOMRIGHT", -1, 1)
-
-  instance.BackgroundGradient:SetColorTexture(1, 1, 1, 1)
-
-  instance.BackgroundGradient:SetGradient(
-    "VERTICAL",
-    CreateColor(0.015, 0.015, 0.015, 0.70),
-    CreateColor(0.13, 0.13, 0.13, 0.8)
-  )
-
-  --------------------------------------------------
-  -- Blizzard-style hover highlight
-  --------------------------------------------------
-  instance.Highlight =
-      frame:CreateTexture(
-        nil,
-        "HIGHLIGHT"
-      )
-
-  instance.Highlight:SetAtlas(
-    "PetList-ButtonHighlight",
-    true
-  )
-
-  instance.Highlight:SetPoint(
-    "TOPLEFT",
-    frame,
-    "TOPLEFT",
-    0,
-    0
-  )
-
-  instance.Highlight:SetPoint(
-    "BOTTOMRIGHT",
-    frame,
-    "BOTTOMRIGHT",
-    0,
-    0
-  )
-
-  instance.Highlight:SetBlendMode(
-    "BLEND"
-  )
-
-  frame:SetHighlightTexture(
-    instance.Highlight
-  )
-
   instance.Frame = frame
 
   --------------------------------------------------
   -- Icon
   --------------------------------------------------
-  instance.Icon =
-      frame:CreateTexture(
-        nil,
-        "ARTWORK"
-      )
-
-  instance.Icon:SetSize(
-    ICON_SIZE,
-    ICON_SIZE
-  )
-
-  instance.Icon:SetPoint(
-    "LEFT",
-    frame,
-    "LEFT",
-    6,
-    0
-  )
-
-  instance.Icon:SetTexCoord(
-    0.08,
-    0.92,
-    0.08,
-    0.92
-  )
-
-  --------------------------------------------------
-  -- Blizzard pet icon border
-  --------------------------------------------------
-  instance.IconBorder =
-      frame:CreateTexture(
-        nil,
-        "OVERLAY"
-      )
-
-  instance.IconBorder:SetTexture(
-    651080
-  )
-
-  instance.IconBorder:SetPoint(
-    "TOPLEFT",
-    instance.Icon,
-    "TOPLEFT",
-    -3,
-    3
-  )
-
-  instance.IconBorder:SetPoint(
-    "BOTTOMRIGHT",
-    instance.Icon,
-    "BOTTOMRIGHT",
-    3,
-    -3
-  )
-
-  instance.IconBorder:SetVertexColor(
-    0.35,
-    0.35,
-    0.35,
-    1
-  )
-
   --------------------------------------------------
   -- Name
   --------------------------------------------------
-  instance.Name =
-      frame:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontHighlight"
-      )
-
-  instance.Name:SetPoint(
-    "TOPLEFT",
-    instance.Icon,
-    "TOPRIGHT",
-    8,
-    0
-  )
-
-  instance.Name:SetJustifyH("LEFT")
-  instance.Name:SetWordWrap(false)
-
-  --------------------------------------------------
-  -- Level
-  --------------------------------------------------
-  instance.Level =
-      frame:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontNormalSmall"
-      )
-
-  instance.Level:SetPoint(
-    "BOTTOMLEFT",
-    instance.Icon,
-    "BOTTOMRIGHT",
-    8,
-    11
-  )
-
-  instance.Level:SetJustifyH("LEFT")
+  addon.UI.Components.PetRow:CreateLabels(instance)
 
   --------------------------------------------------
   -- Experience

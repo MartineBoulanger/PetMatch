@@ -1,16 +1,15 @@
 local _, addon = ...
 
 local L = addon.L
+
 local PetTypeFilterBar = {}
+
 PetTypeFilterBar.__index = PetTypeFilterBar
 
 local BAR_HEIGHT = 56
-
 local DROPDOWN_HEIGHT = 22
 local DROPDOWN_WIDTH = 216
-
 local LEVEL_BUTTON_SIZE = 24
-
 local TYPE_BUTTON_SIZE = 24
 local TYPE_BUTTON_SPACING = 1
 

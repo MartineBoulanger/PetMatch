@@ -34,16 +34,15 @@ function EventBus:Fire(event, ...)
   if not event then
     return
   end
+
   local callbacks = self.Registered[event]
+
   if not callbacks then
     return
   end
 
   for _, callback in ipairs(callbacks) do
-    local success, err = pcall(
-      callback,
-      ...
-    )
+    local success, err = pcall(callback, ...)
     if not success then
       addon.Logger:Error(
         L["EVENT_ERROR"],

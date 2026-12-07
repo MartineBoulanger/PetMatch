@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local ToolbarIconButton = {}
+
 ToolbarIconButton.__index = ToolbarIconButton
 
 local DEFAULT_SIZE = 28

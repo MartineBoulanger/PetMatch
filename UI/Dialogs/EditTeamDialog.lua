@@ -1,17 +1,19 @@
 local _, addon = ...
 
 local L = addon.L
+
 local EditTeamDialog = {}
 
 local DIALOG_WIDTH = 340
+local CONTENT_PADDING = 16
+local SOURCE_BUTTON_SPACING = 10
+
 local CONTENT_MARGIN = {
   left = -12,
   right = 12,
   top = 4,
   bottom = 8
 }
-local CONTENT_PADDING = 16
-local SOURCE_BUTTON_SPACING = 10
 
 local dialogInstance
 

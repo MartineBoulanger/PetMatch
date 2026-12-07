@@ -3,6 +3,7 @@ local _, addon = ...
 addon.UI.Dialogs = addon.UI.Dialogs or {}
 
 local L = addon.L
+
 local DeleteFolderDialog = {}
 
 local DIALOG_WIDTH = 384

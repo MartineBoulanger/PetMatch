@@ -539,6 +539,7 @@ L["JOURNAL_LIST"] = "Lista del Diario de Mascotas"
 L["TEAM_PETS"] = "Mascotas del equipo"
 L["QUEUE_PETS"] = "Mascotas de la Cola de Subida de Nivel"
 L["TARGET_PETS"] = "Seleccionar mascotas de la carta de equipo"
+L["PET_BATTLE_SLOTS"] = "Espacios para combates de mascotas"
 L["QUEUE_DESCRIPTION"] =
 "Elige si las mascotas de duelo recién obtenidas por debajo del nivel 25 se añaden automáticamente a la Cola de Subida de Nivel."
 L["AUTO_ADD_PET"] = "Añadir automáticamente nuevas mascotas"

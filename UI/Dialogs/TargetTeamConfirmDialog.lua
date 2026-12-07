@@ -80,6 +80,22 @@ function TargetTeamConfirmDialog:Create()
     0
   )
 
+  -- Reuse the same icon component as Team Cards.
+  self.Preview = CreateFrame("Frame", nil, content)
+  self.Preview:SetSize(168, 64)
+  self.Preview:SetPoint("TOP", self.Description, "BOTTOM", 0, -12)
+  self.PreviewSlots = {}
+  for i = 1, 3 do
+    local slot = addon.UI.Components.PetSlot:Create(self.Preview)
+    slot:SetSize(40, 40)
+    slot.FamilyBackground:SetSize(40, 40)
+    local frame = slot:GetFrame()
+    frame:SetPoint("TOP", self.Preview, "TOP", (i - 2) * 56, 0)
+    local breed = self.Preview:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    breed:SetPoint("TOP", frame, "BOTTOM", 0, -4)
+    self.PreviewSlots[i] = { slot = slot, breed = breed }
+  end
+
   ------------------------------------------------
   -- Footer
   ------------------------------------------------
@@ -112,6 +128,10 @@ function TargetTeamConfirmDialog:Create()
     function()
       self.Team = nil
       self.NPCID = nil
+      for _, entry in ipairs(self.PreviewSlots) do
+        entry.slot:Clear()
+        entry.breed:SetText("")
+      end
     end
   )
 
@@ -148,6 +168,26 @@ function TargetTeamConfirmDialog:Show(team, npcID)
     .. (team.name or L["UNNAMED_TEAM"])
     .. "\" " .. L["LOAD_CURRENT"]
   )
+
+  for i, entry in ipairs(self.PreviewSlots) do
+    local special = team.specialSlots and team.specialSlots[i]
+    local guid = team.pets and team.pets[i]
+    entry.slot:Clear()
+    entry.breed:SetText("")
+    if special then
+      entry.slot:SetSpecialSlot(special)
+    elseif guid then
+      entry.slot:SetPet(guid, team, i)
+      local service = addon.Services.Breed
+      if service then
+        local breed = service:GetBreedName(team.breeds and team.breeds[i])
+        if not breed and entry.slot.PetGUID then
+          breed = service:GetJournalBreed(guid)
+        end
+        entry.breed:SetText(breed or "")
+      end
+    end
+  end
 
   dialog:Show()
   dialog:RefreshLayout()

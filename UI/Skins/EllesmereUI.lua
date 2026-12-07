@@ -877,6 +877,7 @@ function EllesmereUISkin:SkinFilterStatusBar(statusBar)
   end
 end
 
+-- Independent journal components intentionally retain the default PetMatch visuals.
 addon.SkinManager:Register("ellesmereui", EllesmereUISkin)
 
 if EllesmereUI and EllesmereUI.RegisterSkin then

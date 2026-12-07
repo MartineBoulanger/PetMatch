@@ -2,19 +2,18 @@ local _, addon = ...
 
 local L = addon.L
 local Dialog = {}
+
 Dialog.__index = Dialog
 
 local dialogStack = {}
 
 local BASE_FRAME_LEVEL = 100
 local FRAME_LEVEL_STEP = 1000
-
 local DEFAULT_WIDTH = 360
 local DEFAULT_HEIGHT = 100
 local DEFAULT_FOOTER_HEIGHT = 48
 local DEFAULT_PADDING = 14
 local DEFAULT_BUTTON_SPACING = 8
-
 local CONTENT_OUTER_MARGIN = 12
 local CONTENT_TOP_SPACING = 16
 local CONTENT_BOTTOM_SPACING = 8

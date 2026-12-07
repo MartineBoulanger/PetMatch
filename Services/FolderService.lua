@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local L = addon.L
+
 local FolderService = {}
 
 FolderService.UNSORTED = "__UNSORTED__"

@@ -541,6 +541,7 @@ L["JOURNAL_LIST"] = "Elenco del Diario delle mascotte"
 L["TEAM_PETS"] = "Mascotte della squadra"
 L["QUEUE_PETS"] = "Mascotte in coda di livellamento"
 L["TARGET_PETS"] = "Bersaglia i pet della carta squadra"
+L["PET_BATTLE_SLOTS"] = "Slot per combattimenti tra mascotte"
 L["QUEUE_DESCRIPTION"] =
 "Scegli se aggiungere automaticamente alla coda di livellamento le nuove mascotte da combattimento di livello inferiore al 25."
 L["AUTO_ADD_PET"] = "Aggiungi automaticamente nuove mascotte"

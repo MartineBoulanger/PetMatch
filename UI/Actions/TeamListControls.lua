@@ -3,7 +3,6 @@ local _, addon = ...
 local L = addon.L
 local TeamListControls = {}
 
-
 local SORT_BUTTON_WIDTH = 67
 local SORT_BUTTON_HEIGHT = 20
 

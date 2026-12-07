@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local L = addon.L
+
 local UnloadTeamButton = {}
 
 function UnloadTeamButton:Unload()
@@ -110,7 +111,7 @@ function UnloadTeamButton:Create()
   --------------------------------------------------
   -- Position
   --------------------------------------------------
-  local firstSlot = _G.PetJournalLoadoutPet1
+  local firstSlot = _G.PetMatchLoadoutPet1
 
   if firstSlot then
     button:SetPoint(

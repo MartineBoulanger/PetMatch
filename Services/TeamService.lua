@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local L = addon.L
+
 local TeamService = {
   LoadedTeam = nil,
 }
@@ -14,18 +15,21 @@ local function SortTeams(teams, sortMode)
     if sortMode == "manual" then
       local leftOrder = tonumber(left.order) or math.huge
       local rightOrder = tonumber(right.order) or math.huge
+
       if leftOrder ~= rightOrder then
         return leftOrder < rightOrder
       end
     elseif sortMode == "modified" then
       local leftModified = left.modified or 0
       local rightModified = right.modified or 0
+
       if leftModified ~= rightModified then
         return leftModified > rightModified
       end
     elseif sortMode == "favorites" then
       local leftFavorite = left.favorite == true
       local rightFavorite = right.favorite == true
+
       if leftFavorite ~= rightFavorite then
         return leftFavorite
       end
@@ -60,17 +64,21 @@ end
 
 function TeamService:GetTeams()
   local profile = GetProfile()
+
   if not profile or not profile.teams then
     return {}
   end
+
   return profile.teams
 end
 
 function TeamService:GetAllTeams()
   local profile = addon.Profiles:GetCurrentProfile()
+
   if not profile or not profile.teams then
     return {}
   end
+
   return profile.teams
 end
 
@@ -83,9 +91,13 @@ end
 function TeamService:Create(name)
   local team = addon.Models.Team:Create(name)
   local siblings = self:GetTeamsInFolder(team.folderID)
+
   team.order = #siblings + 1
+
   self:GetTeams()[team.id] = team
+
   addon.EventBus:Fire(addon.Events.TEAM_CREATED, team)
+
   return team
 end
 
@@ -95,20 +107,26 @@ end
 
 function TeamService:SetActive(id)
   local team = self:Get(id)
+
   if not team then
     return false
   end
+
   local profile = GetProfile()
   profile.activeTeam = id
+
   self:SetSelected(id)
+
   return true
 end
 
 function TeamService:GetActive()
   local profile = GetProfile()
+
   if not profile.activeTeam then
     return nil
   end
+
   return self:Get(profile.activeTeam)
 end
 
@@ -128,64 +146,81 @@ end
 
 function TeamService:AddToFolder(teamID, folderID)
   local team = self:Get(teamID)
+
   if not team then
     return false
   end
+
   team.folderID = folderID
   team.modified = time()
+
   return true
 end
 
 function TeamService:SetPet(teamID, slot, petGUID)
   local team = self:Get(teamID)
+
   if not team then
     return false
   end
+
   if slot < 1 or slot > 3 then
     return false
   end
+
   team.pets[slot] = petGUID
   team.modified = time()
+
   addon.EventBus:Fire(
     addon.Events.TEAM_UPDATED,
     team
   )
+
   return true
 end
 
 function TeamService:GetPets(teamID)
   local team = self:Get(teamID)
+
   if not team then
     return {}
   end
+
   return team.pets
 end
 
 function TeamService:AddPet(teamID, slot, petGUID)
   local team = self:Get(teamID)
+
   if not team then
     return false
   end
+
   if slot < 1 or slot > 3 then
     return false
   end
+
   if not addon.Services.PetJournal:GetPet(
         petGUID
       ) then
     return false
   end
+
   team.pets[slot] = petGUID
   team.modified = time()
+
   addon.EventBus:Fire(
     addon.Events.PET_ADDED_TO_TEAM,
     team,
     slot,
     petGUID
   )
+
   addon.EventBus:Fire(
     addon.Events.TEAM_UPDATED,
     team
   )
+
   return true
 end
 
@@ -1137,10 +1172,9 @@ function TeamService:GetUniqueName(name, folderID)
 end
 
 function TeamService:SetSelected(id)
-  addon.Settings:Set(
-    "selectedTeamID",
-    id
-  )
+  if addon.Settings:Get("selectedTeamID") ~= id then
+    addon.Settings:Set("selectedTeamID", id)
+  end
 
   local team = self:Get(id)
 

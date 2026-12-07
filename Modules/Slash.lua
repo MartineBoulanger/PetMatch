@@ -1,6 +1,7 @@
 local _, addon = ...
 
 addon.Slash = addon.Slash or {}
+
 local Slash = {}
 
 local function Print(...)
@@ -81,7 +82,6 @@ function Slash:Initialize()
 end
 
 addon.Slash = Slash
-
 addon.ModuleManager:Register(
   "Slash",
   Slash

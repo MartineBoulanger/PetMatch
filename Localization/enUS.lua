@@ -533,6 +533,7 @@ L["JOURNAL_LIST"] = "Pet Journal list"
 L["TEAM_PETS"] = "Team pets"
 L["QUEUE_PETS"] = "Levelling Queue pets"
 L["TARGET_PETS"] = "Target Team Card pets"
+L["PET_BATTLE_SLOTS"] = "Pet Battle Slots"
 L["QUEUE_DESCRIPTION"] =
 "Choose whether newly acquired battle pets below level 25 are automatically added to the Levelling Queue."
 L["AUTO_ADD_PET"] = "Automatically add new pets"

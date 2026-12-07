@@ -1,645 +1,34 @@
-local _, addon                   = ...
-
-local L                          = addon.L
-local PetList                    = {}
-
-PetList.Hooked                   = false
-PetList.TagMenuInstalled         = false
-PetList.LoaderFrame              = nil
-
-local BREED_LABEL_RIGHT_OFFSET   = -8
-local NAME_RIGHT_SPACING         = 8
-
-local STATUS_ICON_SIZE           = 12
-local STATUS_ICON_SPACING        = 3
-local STATUS_BREED_SPACING       = 3
-
-local RAID_MARKER_TEXTURE_FORMAT = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_%d"
-local TEAM_ICON_TEXTURE          = "Interface\\Icons\\Tracking_WildPet"
-local LEVELING_ICON_TEXTURE      = "Interface\\Addons\\PetMatch\\Media\\levelingarrow"
-
-local NORMAL_ROW_HEIGHT          = 46
-local COMPACT_ROW_HEIGHT         = 30
-
-local COMPACT_ICON_SIZE          = 30
-local COMPACT_LEVEL_SIZE         = 23
-local COMPACT_FAMILY_ICON_SIZE   = 28
-
-local COMPACT_ICON_LEFT_OFFSET   = -37
-local COMPACT_LEVEL_OVERLAP      = -6
-local COMPACT_NAME_SPACING       = 4
-
-local PET_LIST_TOP_OFFSET        = 4
-
-local RANDOM_PET_ICON            = "Interface\\Icons\\INV_Misc_Dice_02"
-local LEVELING_PET_ICON          = "Interface\\AddOns\\PetMatch\\Media\\levelingicon"
-
-local PendingSlotOverlays        = {}
-local BattleSlotTagOverlays      = {}
-local BattleSlotBreedLabels      = {}
-local TeamSetupSlotIndicators    = {}
-
-local function GetBattleSlotBreedLabel(slotIndex)
-  local existing = BattleSlotBreedLabels[slotIndex]
-
-  if existing then
-    return existing
-  end
-
-  local slotFrame =
-      _G["PetJournalLoadoutPet"
-      .. tostring(slotIndex)]
-
-  if not slotFrame then
-    return nil
-  end
-
-  local label =
-      slotFrame:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontHighlight"
-      )
-
-  label:SetPoint(
-    "TOP",
-    slotFrame.icon or slotFrame.Icon or slotFrame,
-    "BOTTOM",
-    0,
-    -10
-  )
-
-  label:SetJustifyH("CENTER")
-  label:SetText("")
-  label:Hide()
-
-  BattleSlotBreedLabels[slotIndex] = label
-
-  return label
-end
-
-local function GetPendingSpecialSlotIcon(specialSlot)
-  if type(specialSlot) ~= "table" then
-    return nil
-  end
-
-  if specialSlot.type == "leveling"
-      or specialSlot.type == "levelingQueue" then
-    return LEVELING_PET_ICON
-  end
-
-  if specialSlot.type == "random" then
-    local petType =
-        tonumber(
-          specialSlot.petType
-        )
-        or 0
-
-    if petType > 0 then
-      return addon.Constants.PET_FAMILY_ICONS[petType]
-    end
-
-    return RANDOM_PET_ICON
-  end
-
-  return nil
-end
-
-local function GetTeamSetupSlotIndicator(slotIndex)
-  local existing = TeamSetupSlotIndicators[slotIndex]
-
-  if existing then
-    return existing
-  end
-
-  local slotFrame =
-      _G["PetJournalLoadoutPet" .. tostring(slotIndex)]
-
-  if not slotFrame then
-    return nil
-  end
-
-  local indicator =
-      CreateFrame(
-        "Frame",
-        nil,
-        slotFrame
-      )
-
-  indicator:SetAllPoints(slotFrame)
-  indicator:SetFrameLevel(
-    slotFrame:GetFrameLevel() + 5
-  )
-
-  indicator.Top =
-      indicator:CreateTexture(
-        nil,
-        "OVERLAY"
-      )
-
-  indicator.Top:SetColorTexture(
-    0.2,
-    0.8,
-    1,
-    0.9
-  )
-
-  indicator.Top:SetPoint(
-    "TOPLEFT",
-    indicator,
-    "TOPLEFT",
-    1,
-    -2
-  )
-
-  indicator.Top:SetPoint(
-    "TOPRIGHT",
-    indicator,
-    "TOPRIGHT",
-    -1,
-    -2
-  )
-
-  indicator.Top:SetHeight(2)
-
-  indicator.Bottom =
-      indicator:CreateTexture(
-        nil,
-        "OVERLAY"
-      )
-
-  indicator.Bottom:SetColorTexture(
-    0.2,
-    0.8,
-    1,
-    0.9
-  )
-
-  indicator.Bottom:SetPoint(
-    "BOTTOMLEFT",
-    indicator,
-    "BOTTOMLEFT",
-    1,
-    2
-  )
-
-  indicator.Bottom:SetPoint(
-    "BOTTOMRIGHT",
-    indicator,
-    "BOTTOMRIGHT",
-    -1,
-    2
-  )
-
-  indicator.Bottom:SetHeight(2)
-
-  indicator.Left =
-      indicator:CreateTexture(
-        nil,
-        "OVERLAY"
-      )
-
-  indicator.Left:SetColorTexture(
-    0.2,
-    0.8,
-    1,
-    0.9
-  )
-
-  indicator.Left:SetPoint(
-    "TOPLEFT",
-    indicator,
-    "TOPLEFT",
-    1,
-    -1
-  )
-
-  indicator.Left:SetPoint(
-    "BOTTOMLEFT",
-    indicator,
-    "BOTTOMLEFT",
-    1,
-    1
-  )
-
-  indicator.Left:SetWidth(2)
-
-  indicator.Right =
-      indicator:CreateTexture(
-        nil,
-        "OVERLAY"
-      )
-
-  indicator.Right:SetColorTexture(
-    0.2,
-    0.8,
-    1,
-    0.9
-  )
-
-  indicator.Right:SetPoint(
-    "TOPRIGHT",
-    indicator,
-    "TOPRIGHT",
-    -1,
-    -1
-  )
-
-  indicator.Right:SetPoint(
-    "BOTTOMRIGHT",
-    indicator,
-    "BOTTOMRIGHT",
-    -1,
-    1
-  )
-
-  indicator.Right:SetWidth(2)
-
-  indicator:EnableMouse(false)
-  indicator:Hide()
-
-  TeamSetupSlotIndicators[slotIndex] = indicator
-
-  return indicator
-end
-
-local function RefreshTeamSetupSlotVisual(slotIndex)
-  local teamSetup = addon.Services.TeamSetup
-  local indicator = GetTeamSetupSlotIndicator(slotIndex)
-
-  if not indicator then
-    return
-  end
-
-  local active = teamSetup and teamSetup:IsActive()
-  indicator:SetShown(active == true)
-end
-
-local function RefreshAllTeamSetupSlotVisuals()
-  for slotIndex = 1, 3 do
-    RefreshTeamSetupSlotVisual(slotIndex)
-  end
-end
-
-local function GetPendingSlotOverlay(slotIndex)
-  local existing = PendingSlotOverlays[slotIndex]
-
-  if existing then
-    return existing
-  end
-
-  local slotFrame =
-      _G[
-      "PetJournalLoadoutPet"
-      .. tostring(slotIndex)
-      ]
-
-  if not slotFrame then
-    return nil
-  end
-
-  local overlay =
-      CreateFrame(
-        "Frame",
-        nil,
-        slotFrame
-      )
-
-  overlay:SetSize(
-    20,
-    20
-  )
-
-  overlay:SetPoint(
-    "TOPRIGHT",
-    slotFrame,
-    "TOPRIGHT",
-    -4,
-    -4
-  )
-
-  --------------------------------------------------
-  -- Hide the normal pet behind the special icon
-  --------------------------------------------------
-  overlay.Background =
-      overlay:CreateTexture(
-        nil,
-        "BACKGROUND"
-      )
-
-  overlay.Background:SetAllPoints()
-  overlay.Background:SetColorTexture(
-    0.03,
-    0.03,
-    0.03,
-    0.75
-  )
-
-  --------------------------------------------------
-  -- Special-slot icon
-  --------------------------------------------------
-  overlay.Icon =
-      overlay:CreateTexture(
-        nil,
-        "ARTWORK"
-      )
-
-  overlay.Icon:SetPoint(
-    "TOPLEFT",
-    overlay,
-    "TOPLEFT",
-    2,
-    -2
-  )
-
-  overlay.Icon:SetPoint(
-    "BOTTOMRIGHT",
-    overlay,
-    "BOTTOMRIGHT",
-    -2,
-    2
-  )
-
-  overlay.Icon:SetTexCoord(
-    0.08,
-    0.92,
-    0.08,
-    0.92
-  )
-
-  overlay:Hide()
-
-  PendingSlotOverlays[slotIndex] = overlay
-
-  return overlay
-end
-
-local function GetBattleSlotTagOverlay(slotIndex)
-  local existing = BattleSlotTagOverlays[slotIndex]
-
-  if existing then
-    return existing
-  end
-
-  local slotFrame = _G["PetJournalLoadoutPet" .. tostring(slotIndex)]
-
-  if not slotFrame then
-    return nil
-  end
-
-  local overlay =
-      CreateFrame(
-        "Frame",
-        nil,
-        slotFrame
-      )
-
-  overlay:SetSize(
-    18,
-    18
-  )
-
-  overlay:SetFrameLevel(
-    slotFrame:GetFrameLevel()
-    + 10
-  )
-
-  overlay.Icon = overlay:CreateTexture(
-    nil,
-    "OVERLAY"
-  )
-
-  overlay.Icon:SetAllPoints()
-
-  overlay.Icon:SetTexCoord(
-    0,
-    1,
-    0,
-    1
-  )
-
-  overlay:Hide()
-
-  BattleSlotTagOverlays[slotIndex] = overlay
-
-  return overlay
-end
-
-local function LayoutBattleSlotBadges(slotIndex)
-  local slotFrame = _G["PetJournalLoadoutPet" .. tostring(slotIndex)]
-
-  if not slotFrame then
-    return
-  end
-
-  local specialOverlay = PendingSlotOverlays[slotIndex]
-  local tagOverlay = BattleSlotTagOverlays[slotIndex]
-  -- local hasSpecial = specialOverlay and specialOverlay:IsShown()
-  local hasTag = tagOverlay and tagOverlay:IsShown()
-
-  if tagOverlay then
-    tagOverlay:ClearAllPoints()
-
-    tagOverlay:SetPoint(
-      "TOPRIGHT",
-      slotFrame,
-      "TOPRIGHT",
-      -4,
-      -4
-    )
-  end
-
-  if specialOverlay then
-    specialOverlay:ClearAllPoints()
-
-    if hasTag then
-      specialOverlay:SetPoint(
-        "RIGHT",
-        tagOverlay,
-        "LEFT",
-        -2,
-        0
-      )
-    else
-      specialOverlay:SetPoint(
-        "TOPRIGHT",
-        slotFrame,
-        "TOPRIGHT",
-        -4,
-        -4
-      )
-    end
-  end
-end
-
-local function RefreshPendingBattleSlotVisual(slotIndex)
-  local teamSetup = addon.Services.TeamSetup
-
-  if not teamSetup then
-    return
-  end
-
-  local overlay = GetPendingSlotOverlay(slotIndex)
-
-  if not overlay then
-    return
-  end
-
-  local specialSlot = teamSetup:GetSlot(slotIndex)
-
-  if type(specialSlot) ~= "table" then
-    overlay:Hide()
-    LayoutBattleSlotBadges(slotIndex)
-
-    return
-  end
-
-  local icon = GetPendingSpecialSlotIcon(specialSlot)
-
-  if not icon then
-    overlay:Hide()
-    LayoutBattleSlotBadges(slotIndex)
-
-    return
-  end
-
-  overlay.Icon:SetTexture(icon)
-  overlay:Show()
-
-  LayoutBattleSlotBadges(slotIndex)
-end
-
-local function RefreshAllPendingBattleSlotVisuals()
-  for slotIndex = 1, 3 do
-    RefreshPendingBattleSlotVisual(slotIndex)
-  end
-end
-
-local function BuildRandomSpecialSlot(petType)
-  petType = tonumber(petType) or 0
-
-  return {
-    type = "random",
-    petType = petType,
-    rawPetTag =
-        "ZR"
-        .. tostring(
-          petType
-        ),
-  }
-end
-
-local function GetRaidMarkerTexture(tagID)
-  tagID = tonumber(tagID)
-
-  if not tagID or tagID < 1 or tagID > 8 then
-    return nil
-  end
-
-  return string.format(
-    RAID_MARKER_TEXTURE_FORMAT,
-    tagID
-  )
-end
-
-local function RefreshBattleSlotTagVisual(slotIndex)
-  local overlay = GetBattleSlotTagOverlay(slotIndex)
-
-  if not overlay then
-    return
-  end
-
-  local battleSlot = addon.Services.BattleSlot
-  local tagService = addon.Services.PetTag
-
-  if not battleSlot or not tagService then
-    overlay:Hide()
-    return
-  end
-
-  local slotInfo = battleSlot:GetSlotLoadout(slotIndex)
-  local petGUID = slotInfo and slotInfo.petGUID
-
-  if not petGUID then
-    overlay:Hide()
-    return
-  end
-
-  local definition = tagService:GetTagDefinition(petGUID)
-
-  if not definition then
-    overlay:Hide()
-    return
-  end
-
-  local texture = GetRaidMarkerTexture(definition.id)
-
-  if not texture then
-    overlay:Hide()
-    return
-  end
-
-  overlay.Icon:SetTexture(
-    texture
-  )
-
-  overlay:Show()
-end
-
-local function RefreshAllBattleSlotTagVisuals()
-  for slotIndex = 1, 3 do
-    RefreshBattleSlotTagVisual(slotIndex)
-  end
-end
-
-local function RefreshBattleSlotBreedVisual(slotIndex)
-  local label = GetBattleSlotBreedLabel(slotIndex)
-
-  if not label then
-    return
-  end
-
-  if addon.Settings:GetUI("petListBreedPosition") == "hidden" then
-    label:SetText("")
-    label:Hide()
-    return
-  end
-
-  local battleSlot = addon.Services.BattleSlot
-  local breedService = addon.Services.Breed
-
-  if not battleSlot or not breedService then
-    label:SetText("")
-    label:Hide()
-    return
-  end
-
-  local slotInfo = battleSlot:GetSlotLoadout(slotIndex)
-  local petGUID = slotInfo and slotInfo.petGUID
-
-  if not petGUID then
-    label:SetText("")
-    label:Hide()
-    return
-  end
-
-  local breed = breedService:GetJournalBreed(petGUID)
-
-  if not breed then
-    label:SetText("")
-    label:Hide()
-    return
-  end
-
-  label:SetText(breed)
-  label:Show()
-end
-
-local function RefreshAllBattleSlotBreedVisuals()
-  for slotIndex = 1, 3 do
-    RefreshBattleSlotBreedVisual(slotIndex)
-  end
-end
+local _, addon                           = ...
+
+local L                                  = addon.L
+local PetList                            = {}
+
+PetList.Hooked                           = false
+PetList.TagMenuInstalled                 = false
+PetList.LoaderFrame                      = nil
+
+local BREED_LABEL_RIGHT_OFFSET           = -8
+local NAME_RIGHT_SPACING                 = 8
+local STATUS_ICON_SIZE                   = 12
+local STATUS_ICON_SPACING                = 3
+local STATUS_BREED_SPACING               = 3
+local COMPACT_NAME_SPACING               = 4
+
+local TEAM_ICON_TEXTURE                  = "Interface\\Icons\\Tracking_WildPet"
+local LEVELING_ICON_TEXTURE              = "Interface\\Addons\\PetMatch\\Media\\levelingarrow"
+
+local RefreshAllTeamSetupSlotVisuals     =
+    addon.PetJournalModules.BattleSlots.RefreshAllTeamSetupSlotVisuals
+local RefreshPendingBattleSlotVisual     =
+    addon.PetJournalModules.BattleSlots.RefreshPendingBattleSlotVisual
+local RefreshAllPendingBattleSlotVisuals =
+    addon.PetJournalModules.BattleSlots.RefreshAllPendingBattleSlotVisuals
+local BuildRandomSpecialSlot             = addon.PetJournalModules.BattleSlots.BuildRandomSpecialSlot
+local GetRaidMarkerTexture               = addon.PetJournalModules.BattleSlots.GetRaidMarkerTexture
+local RefreshAllBattleSlotTagVisuals     =
+    addon.PetJournalModules.BattleSlots.RefreshAllBattleSlotTagVisuals
+local RefreshAllBattleSlotBreedVisuals   =
+    addon.PetJournalModules.BattleSlots.RefreshAllBattleSlotBreedVisuals
 
 local function IsBreedVisible()
   return addon.Settings:GetUI("petListBreedPosition") ~= "hidden"
@@ -653,486 +42,18 @@ local function UsesRightSideBreed()
   return IsBreedVisible() and GetBreedPosition() == "right"
 end
 
-local function UsesCompactRows()
-  return addon.Settings:GetUI("compactPetListRows") == true
-end
-
-local function GetPetJournalScrollBox()
-  if not _G.PetJournal then
-    return nil
-  end
-
-  return _G.PetJournal.ScrollBox
-      or (
-        _G.PetJournal.PetList
-        and _G.PetJournal.PetList.ScrollBox
-      )
-end
-
-local function MovePetJournalScrollBoxUp()
-  local scrollBox = GetPetJournalScrollBox()
-
-  if not scrollBox then
-    return
-  end
-
-  if scrollBox.PetMatchPositionAdjusted then
-    return
-  end
-
-  local point,
-  relativeTo,
-  relativePoint,
-  offsetX,
-  offsetY = scrollBox:GetPoint(1)
-
-  if point ~= "TOPLEFT" then
-    return
-  end
-
-  scrollBox:SetPoint(
-    "TOPLEFT",
-    relativeTo,
-    relativePoint,
-    offsetX,
-    offsetY + PET_LIST_TOP_OFFSET
-  )
-
-  scrollBox.PetMatchPositionAdjusted = true
-end
-
-local function GetPetIcon(button)
-  if not button then
-    return nil
-  end
-
-  return button.icon
-      or button.Icon
-      or button.petIcon
-      or button.PetIcon
-end
-
-local function GetPetLevelText(button)
-  return button
-      and button.dragButton
-      and button.dragButton.level
-      or nil
-end
-
-local function GetPetLevelBackground(button)
-  return button
-      and button.dragButton
-      and button.dragButton.levelBG
-      or nil
-end
-
-local function SaveRegionLayout(region)
-  if not region then
-    return nil
-  end
-
-  local layout = {
-    width = region:GetWidth(),
-    height = region:GetHeight(),
-    anchors = {},
-  }
-
-  for index = 1, region:GetNumPoints() do
-    local point,
-    relativeTo,
-    relativePoint,
-    offsetX,
-    offsetY =
-        region:GetPoint(index)
-
-    layout.anchors[index] = {
-      point,
-      relativeTo,
-      relativePoint,
-      offsetX,
-      offsetY,
-    }
-  end
-
-  return layout
-end
-
-local function GetPetFamilyBackground(button)
-  if not button then
-    return nil
-  end
-
-  return button.petTypeIcon
-      or button.PetTypeIcon
-      or button.petTypeTexture
-      or button.PetTypeTexture
-      or button.typeIcon
-      or button.TypeIcon
-end
-
-local function SaveNameAnchors(button)
-  if button.PetMatchOriginalNameAnchors
-      or not button.name then
-    return
-  end
-
-  local anchors = {}
-
-  for index = 1,
-  button.name:GetNumPoints() do
-    local point,
-    relativeTo,
-    relativePoint,
-    offsetX,
-    offsetY = button.name:GetPoint(index)
-
-    anchors[index] = {
-      point,
-      relativeTo,
-      relativePoint,
-      offsetX,
-      offsetY,
-    }
-  end
-
-  button.PetMatchOriginalNameAnchors = anchors
-end
-
-local function RestoreNameAnchors(button)
-  if not button.name then
-    return
-  end
-
-  local anchors = button.PetMatchOriginalNameAnchors
-
-  if not anchors then
-    return
-  end
-
-  button.name:ClearAllPoints()
-
-  for _, anchor in ipairs(anchors) do
-    button.name:SetPoint(
-      anchor[1],
-      anchor[2],
-      anchor[3],
-      anchor[4],
-      anchor[5]
-    )
-  end
-end
-
-local function SaveOriginalRowLayout(button)
-  if button.PetMatchOriginalRowLayout then
-    return
-  end
-
-  button.PetMatchOriginalRowLayout = {
-    icon =
-        SaveRegionLayout(
-          GetPetIcon(button)
-        ),
-
-    familyBackground =
-        SaveRegionLayout(
-          GetPetFamilyBackground(button)
-        ),
-
-    levelBackground =
-        SaveRegionLayout(
-          GetPetLevelBackground(button)
-        ),
-
-    levelText =
-        SaveRegionLayout(
-          GetPetLevelText(button)
-        ),
-
-    subName =
-        SaveRegionLayout(
-          button.subName
-        ),
-  }
-end
-
-local function RestoreRegionLayout(region, layout)
-  if not region or not layout then
-    return
-  end
-
-  region:ClearAllPoints()
-
-  if layout.width and layout.height then
-    region:SetSize(
-      layout.width,
-      layout.height
-    )
-  end
-
-  for _, anchor in ipairs(layout.anchors or {}) do
-    region:SetPoint(
-      anchor[1],
-      anchor[2],
-      anchor[3],
-      anchor[4],
-      anchor[5]
-    )
-  end
-end
-
-local function RestoreNormalRow(button)
-  local layout = button.PetMatchOriginalRowLayout
-
-  if not layout then
-    return
-  end
-
-  -- Never touch the row width. Blizzard's ScrollBox
-  -- owns the horizontal size of every pet row.
-  button:SetHeight(
-    NORMAL_ROW_HEIGHT
-  )
-
-  local icon =
-      GetPetIcon(button)
-
-  RestoreRegionLayout(
-    icon,
-    layout.icon
-  )
-
-  RestoreRegionLayout(
-    GetPetFamilyBackground(button),
-    layout.familyBackground
-  )
-
-  RestoreRegionLayout(
-    GetPetLevelBackground(button),
-    layout.levelBackground
-  )
-
-  local levelText = GetPetLevelText(button)
-
-  RestoreRegionLayout(
-    levelText,
-    layout.levelText
-  )
-
-  if levelText then
-    levelText:SetWidth(28)
-    levelText:SetWordWrap(false)
-    levelText:SetNonSpaceWrap(false)
-    levelText:SetMaxLines(1)
-  end
-
-  local iconBorder = button.iconBorder or button.IconBorder
-
-  if iconBorder and icon then
-    iconBorder:ClearAllPoints()
-    iconBorder:SetAllPoints(icon)
-  end
-
-  RestoreRegionLayout(
-    button.subName,
-    layout.subName
-  )
-
-  if button.subName then
-    button.subName:SetFontObject(
-      "GameFontHighlightSmall"
-    )
-  end
-
-  RestoreNameAnchors(button)
-end
-
-local function ApplyCompactRow(button)
-  SaveOriginalRowLayout(button)
-
-  -- Height only. Do not call SetWidth/SetSize on the row
-  -- and do not re-anchor Blizzard's background textures.
-  button:SetHeight(
-    COMPACT_ROW_HEIGHT
-  )
-
-  local icon =
-      GetPetIcon(button)
-
-  if icon then
-    icon:ClearAllPoints()
-
-    icon:SetSize(
-      COMPACT_ICON_SIZE,
-      COMPACT_ICON_SIZE
-    )
-
-    icon:SetPoint(
-      "LEFT",
-      button,
-      "LEFT",
-      COMPACT_ICON_LEFT_OFFSET,
-      0
-    )
-  end
-
-  local iconBorder = button.iconBorder or button.IconBorder
-
-  if iconBorder and icon then
-    iconBorder:ClearAllPoints()
-    iconBorder:SetAllPoints(icon)
-  end
-
-  local levelBackground = GetPetLevelBackground(button)
-
-  if levelBackground and icon then
-    levelBackground:ClearAllPoints()
-
-    levelBackground:SetSize(
-      COMPACT_LEVEL_SIZE,
-      COMPACT_LEVEL_SIZE
-    )
-
-    levelBackground:SetPoint(
-      "LEFT",
-      icon,
-      "RIGHT",
-      COMPACT_LEVEL_OVERLAP,
-      0
-    )
-  end
-
-  local levelText = GetPetLevelText(button)
-
-  if levelText then
-    levelText:ClearAllPoints()
-
-    if levelBackground then
-      levelText:SetSize(
-        COMPACT_LEVEL_SIZE,
-        COMPACT_LEVEL_SIZE
-      )
-
-      levelText:SetPoint(
-        "CENTER",
-        levelBackground,
-        "CENTER",
-        0,
-        0
-      )
-    elseif icon then
-      levelText:SetWidth(
-        COMPACT_LEVEL_SIZE
-      )
-
-      levelText:SetPoint(
-        "LEFT",
-        icon,
-        "RIGHT",
-        0,
-        0
-      )
-    end
-  end
-
-  --------------------------------------------------
-  -- Pet name
-  --------------------------------------------------
-  if button.name then
-    button.name:ClearAllPoints()
-
-    button.name:SetPoint(
-      "LEFT",
-      button,
-      "LEFT",
-      COMPACT_NAME_SPACING,
-      0
-    )
-  end
-
-  local familyBackground = GetPetFamilyBackground(button)
-
-  if familyBackground then
-    familyBackground:ClearAllPoints()
-
-    familyBackground:SetSize(
-      COMPACT_FAMILY_ICON_SIZE * 2,
-      COMPACT_FAMILY_ICON_SIZE
-    )
-
-    familyBackground:SetPoint(
-      "RIGHT",
-      button,
-      "RIGHT",
-      -2,
-      0
-    )
-  end
-end
-
-local function ApplyRowLayout(button)
-  if not button then
-    return
-  end
-
-  SaveOriginalRowLayout(button)
-
-  if UsesCompactRows() then
-    ApplyCompactRow(button)
-  else
-    RestoreNormalRow(button)
-  end
-end
-
-local function ApplyScrollBoxRowExtent()
-  local scrollBox = GetPetJournalScrollBox()
-
-  if not scrollBox
-      or type(scrollBox.GetView)
-      ~= "function" then
-    return
-  end
-
-  local view = scrollBox:GetView()
-
-  if not view
-      or type(view.SetElementExtent) ~= "function" then
-    return
-  end
-
-  local rowHeight =
-      UsesCompactRows()
-      and COMPACT_ROW_HEIGHT
-      or NORMAL_ROW_HEIGHT
-
-  view:SetElementExtent(
-    rowHeight
-  )
-
-  if type(scrollBox.FullUpdate) == "function" then
-    local updateImmediately =
-        _G.ScrollBoxConstants
-        and _G.ScrollBoxConstants
-        .UpdateImmediately
-        or nil
-
-    scrollBox:FullUpdate(
-      updateImmediately
-    )
-  end
-end
+local UsesCompactRows = addon.PetJournalModules.Layout.UsesCompactRows
+local GetPetJournalScrollBox = addon.PetJournalModules.Layout.GetPetJournalScrollBox
+local MovePetJournalScrollBoxUp = addon.PetJournalModules.Layout.MovePetJournalScrollBoxUp
+local GetPetIcon = addon.PetJournalModules.Layout.GetPetIcon
+local GetPetLevelBackground = addon.PetJournalModules.Layout.GetPetLevelBackground
+local SaveNameAnchors = addon.PetJournalModules.Layout.SaveNameAnchors
+local RestoreNameAnchors = addon.PetJournalModules.Layout.RestoreNameAnchors
+local ApplyRowLayout = addon.PetJournalModules.Layout.ApplyRowLayout
+local ApplyScrollBoxRowExtent = addon.PetJournalModules.Layout.ApplyScrollBoxRowExtent
 
 local function GetPetGUID(elementData)
-  if type(elementData) ~= "table"
-      or not elementData.index then
-    return nil
-  end
-
-  local petGUID =
-      C_PetJournal.GetPetInfoByIndex(
-        elementData.index
-      )
-
-  return petGUID
+  return type(elementData) == "table" and elementData.petID or nil
 end
 
 local function GetOwnerPetGUID(owner)
@@ -1174,27 +95,7 @@ local function GetOwnerSpeciesID(owner)
   return nil
 end
 
-local function RefreshPetJournal()
-  if type(_G.PetJournal_UpdatePetList)
-      == "function" then
-    _G.PetJournal_UpdatePetList()
-    return
-  end
-
-  local scrollBox =
-      _G.PetJournal
-      and _G.PetJournal.ScrollBox
-
-  if scrollBox
-      and scrollBox.FullUpdate then
-    scrollBox:FullUpdate(
-      _G.ScrollBoxConstants
-      and
-      _G.ScrollBoxConstants.UpdateImmediately
-      or nil
-    )
-  end
-end
+local RefreshPetJournal = addon.PetJournalModules.RefreshManager.RefreshPetJournal
 
 local function CreateBreedLabel(button)
   if button.PetMatchBreedLabel then
@@ -1412,7 +313,7 @@ end
 local function ClearPetMatchDisplay(button)
   ClearBreedLabel(button)
   ClearStatusIcons(button)
-  RestoreNameAnchors(button)
+  if button.PetMatchIndependentListRow then ApplyRowLayout(button) else RestoreNameAnchors(button) end
 end
 
 local function UpdateTeamIcon(button, petGUID)
@@ -1585,6 +486,16 @@ local function ApplyNameRightAnchor(button, rightRegion)
     return
   end
 
+  if button.PetMatchIndependentListRow then
+    ApplyRowLayout(button)
+    if rightRegion then
+      local point, relative, relativePoint, x, y = button.name:GetPoint(1)
+      button.name:ClearAllPoints()
+      button.name:SetPoint(point, relative, relativePoint, x, y)
+      button.name:SetPoint("RIGHT", rightRegion, "LEFT", -NAME_RIGHT_SPACING, y)
+    end
+    return
+  end
   SaveNameAnchors(button)
 
   button.name:ClearAllPoints()
@@ -1657,11 +568,7 @@ local function ApplyNameRightAnchor(button, rightRegion)
 end
 
 local function LayoutRightSide(
-    button,
-    breedLabel,
-    tagIcon,
-    levelingIcon,
-    teamIcon
+    button, breedLabel, tagIcon, levelingIcon, teamIcon
 )
   if breedLabel then
     breedLabel:ClearAllPoints()
@@ -1949,6 +856,7 @@ local function UpdatePetButton(button, elementData)
   local petGUID = GetPetGUID(elementData)
 
   if not petGUID then
+    button.petGUID = nil
     ClearPetMatchDisplay(button)
     return
   end
@@ -2005,7 +913,7 @@ local function UpdatePetButton(button, elementData)
     teamIcon
   )
 
-  if UsesCompactRows()
+  if not button.PetMatchIndependentListRow and UsesCompactRows()
       and button.subName
       and button.subName:IsShown() then
     button.name:SetPoint(
@@ -2052,24 +960,122 @@ local function UpdatePetButton(button, elementData)
   local tooltip = addon.UI.Components.PetTooltip
 
   if tooltip and button.dragButton then
+    if not button.PetMatchDragTooltipProvider then
+      button.PetMatchDragTooltipProvider = function()
+        if button.petID then return "petGUID", button.petID end
+        if button.speciesID then return "speciesID", button.speciesID end
+      end
+    end
     tooltip:Attach(
       button.dragButton,
 
-      function()
-        if button.petID then
-          return "petGUID", button.petID
-        end
-
-        if button.speciesID then
-          return "speciesID", button.speciesID
-        end
-
-        return nil
-      end,
+      button.PetMatchDragTooltipProvider,
 
       "ANCHOR_RIGHT"
     )
   end
+end
+
+addon.PetJournalModules.UpdatePetButton = UpdatePetButton
+
+local function RefreshVisiblePetMembershipIcons()
+  if InCombatLockdown() then
+    return
+  end
+
+  if not PetJournal or not PetJournal:IsVisible() then
+    return
+  end
+
+  local scrollBox = GetPetJournalScrollBox()
+
+  if not scrollBox
+      or type(scrollBox.ForEachFrame) ~= "function" then
+    return
+  end
+
+  scrollBox:ForEachFrame(function(button)
+    if not button or not button:IsVisible() then
+      return
+    end
+
+    local petGUID = button.petID
+
+    if not petGUID then
+      return
+    end
+
+    local statusIcons = button.PetMatchStatusIcons
+
+    if not statusIcons or not statusIcons.team then
+      return
+    end
+
+    local wasShown = statusIcons.team:IsShown()
+    local teamIcon = UpdateTeamIcon(button, petGUID)
+    local isShown = teamIcon ~= nil
+
+    --------------------------------------------------
+    -- No layout changes required
+    --------------------------------------------------
+    if wasShown == isShown then
+      return
+    end
+
+    --------------------------------------------------
+    -- Reuse existing visible regions
+    --------------------------------------------------
+    local breedLabel = button.PetMatchBreedLabel
+    local tagIcon = statusIcons.tag
+    local levelingIcon = statusIcons.leveling
+
+    if breedLabel and not breedLabel:IsShown() then
+      breedLabel = nil
+    end
+
+    if tagIcon and not tagIcon:IsShown() then
+      tagIcon = nil
+    end
+
+    if levelingIcon and not levelingIcon:IsShown() then
+      levelingIcon = nil
+    end
+
+    --------------------------------------------------
+    -- Update icon positions and name anchors
+    --------------------------------------------------
+    LayoutRightSide(
+      button,
+      breedLabel,
+      tagIcon,
+      levelingIcon,
+      teamIcon
+    )
+
+    --------------------------------------------------
+    -- Preserve compact rows with custom pet names
+    --------------------------------------------------
+    if UsesCompactRows()
+        and button.name
+        and button.subName
+        and button.subName:IsShown() then
+      button.name:SetPoint(
+        "TOP",
+        button,
+        "TOP",
+        0,
+        -2
+      )
+
+      button.name:SetPoint(
+        "BOTTOM",
+        button,
+        "CENTER",
+        0,
+        0
+      )
+    end
+  end)
 end
 
 local function BuildTagMenuText(definition)
@@ -2228,7 +1234,7 @@ local function GetBattleSlotIndexFromOwner(owner)
 
     if name then
       local slotIndex =
-          name:match("^PetJournalLoadoutPet([123])$")
+          name:match("^PetMatchLoadoutPet([123])$")
 
       if slotIndex then
         return tonumber(slotIndex)
@@ -2250,48 +1256,82 @@ function PetList:InstallPetContextMenu()
     return false
   end
 
-  Menu.ModifyMenu(
-    "MENU_PET_COLLECTION_PET",
-    function(owner, root)
-      local battleSlotIndex = GetBattleSlotIndexFromOwner(owner)
-      local teamSetup = addon.Services.TeamSetup
+  self.BuildContextMenu = function(_, owner, root)
+    local battleSlotIndex = GetBattleSlotIndexFromOwner(owner)
+    local teamSetup = addon.Services.TeamSetup
 
-      if battleSlotIndex and teamSetup
-          and teamSetup:IsActive() then
-        root:CreateDivider()
+    if battleSlotIndex and teamSetup
+        and teamSetup:IsActive() then
+      root:CreateDivider()
 
-        local slotMenu =
-            root:CreateButton(
-              L["SET_PET_SLOT"]
-            )
+      local slotMenu =
+          root:CreateButton(
+            L["SET_PET_SLOT"]
+          )
 
-        slotMenu:CreateButton(
-          L["USE_CURRENT_PET"],
-          function()
-            local success =
-                teamSetup:SetNormalSlot(battleSlotIndex)
+      slotMenu:CreateButton(
+        L["USE_CURRENT_PET"],
+        function()
+          local success =
+              teamSetup:SetNormalSlot(battleSlotIndex)
 
-            if success then
-              RefreshPendingBattleSlotState(battleSlotIndex)
-            end
+          if success then
+            RefreshPendingBattleSlotState(battleSlotIndex)
           end
-        )
+        end
+      )
 
-        slotMenu:CreateDivider()
+      slotMenu:CreateDivider()
 
-        local randomMenu =
-            slotMenu:CreateButton(
-              L["RANDOM_PET"]
+      local randomMenu =
+          slotMenu:CreateButton(
+            L["RANDOM_PET"]
+          )
+
+      randomMenu:CreateButton(
+        L["ANY_PET"],
+        function()
+          local success =
+              teamSetup:SetSpecialSlot(
+                battleSlotIndex,
+                BuildRandomSpecialSlot(
+                  0
+                )
+              )
+
+          if success then
+            RefreshPendingBattleSlotState(
+              battleSlotIndex
             )
+          end
+        end
+      )
+
+      local families = {
+        { L["FAM_HUM"], 1 },
+        { L["FAM_DRA"], 2 },
+        { L["FAM_FLY"], 3 },
+        { L["FAM_UND"], 4 },
+        { L["FAM_CRI"], 5 },
+        { L["FAM_MAG"], 6 },
+        { L["FAM_ELE"], 7 },
+        { L["FAM_BEA"], 8 },
+        { L["FAM_AQU"], 9 },
+        { L["FAM_MEC"], 10 },
+      }
+
+      for _, family in ipairs(families) do
+        local name = family[1]
+        local petType = family[2]
 
         randomMenu:CreateButton(
-          L["ANY_PET"],
+          name,
           function()
             local success =
                 teamSetup:SetSpecialSlot(
                   battleSlotIndex,
                   BuildRandomSpecialSlot(
-                    0
+                    petType
                   )
                 )
 
@@ -2302,306 +1342,269 @@ function PetList:InstallPetContextMenu()
             end
           end
         )
+      end
 
-        local families = {
-          { L["FAM_HUM"], 1 },
-          { L["FAM_DRA"], 2 },
-          { L["FAM_FLY"], 3 },
-          { L["FAM_UND"], 4 },
-          { L["FAM_CRI"], 5 },
-          { L["FAM_MAG"], 6 },
-          { L["FAM_ELE"], 7 },
-          { L["FAM_BEA"], 8 },
-          { L["FAM_AQU"], 9 },
-          { L["FAM_MEC"], 10 },
-        }
+      slotMenu:CreateButton(
+        L["LEVELLING_PET"],
+        function()
+          local dialog =
+              addon.UI.Dialogs.LevellingSlotDialog
 
-        for _, family in ipairs(families) do
-          local name = family[1]
-          local petType = family[2]
+          if not dialog then
+            return
+          end
 
-          randomMenu:CreateButton(
-            name,
+          dialog:Show(battleSlotIndex)
+        end
+      )
+    end
+
+    root:CreateDivider()
+
+    local petGUID = GetOwnerPetGUID(owner)
+    local speciesID = GetOwnerSpeciesID(owner)
+
+    --------------------------------------------------
+    -- Pet Notes
+    --------------------------------------------------
+    if petGUID or speciesID then
+      root:CreateButton(
+        L["PET_NOTES"],
+        function()
+          local dialog = addon.UI.Dialogs.PetNotesDialog
+
+          if not dialog then
+            return
+          end
+
+          local petService = addon.Services.PetJournal
+          local pet = petGUID and petService
+              and petService:GetPet(petGUID)
+
+          local resolvedSpeciesID =
+              speciesID or (pet and tonumber(pet.speciesID))
+
+          if not resolvedSpeciesID then
+            return
+          end
+
+          local petName = pet and pet.name
+
+          if not petName and C_PetJournal.GetPetInfoBySpeciesID then
+            petName = C_PetJournal.GetPetInfoBySpeciesID(
+              resolvedSpeciesID
+            )
+          end
+
+          dialog:Show(
+            petGUID,
+            resolvedSpeciesID,
+            petName
+          )
+        end
+      )
+    end
+
+    --------------------------------------------------
+    -- Hidden Pet
+    -------------------------------------------------
+    local hiddenPetService = addon.Services.HiddenPet
+
+    if hiddenPetService then
+      ------------------------------------------------
+      -- Owned pet
+      ------------------------------------------------
+      if petGUID then
+        if hiddenPetService:IsHidden(petGUID) then
+          root:CreateButton(
+            L["UNHIDE_PET"],
             function()
-              local success =
-                  teamSetup:SetSpecialSlot(
-                    battleSlotIndex,
-                    BuildRandomSpecialSlot(
-                      petType
-                    )
-                  )
-
-              if success then
-                RefreshPendingBattleSlotState(
-                  battleSlotIndex
-                )
-              end
-            end
-          )
-        end
-
-        slotMenu:CreateButton(
-          L["LEVELLING_PET"],
-          function()
-            local dialog =
-                addon.UI.Dialogs.LevellingSlotDialog
-
-            if not dialog then
-              return
-            end
-
-            dialog:Show(battleSlotIndex)
-          end
-        )
-      end
-
-      root:CreateDivider()
-
-      local petGUID = GetOwnerPetGUID(owner)
-      local speciesID = GetOwnerSpeciesID(owner)
-
-      --------------------------------------------------
-      -- Pet Notes
-      --------------------------------------------------
-      if petGUID or speciesID then
-        root:CreateButton(
-          L["PET_NOTES"],
-          function()
-            local dialog = addon.UI.Dialogs.PetNotesDialog
-
-            if not dialog then
-              return
-            end
-
-            local petService = addon.Services.PetJournal
-            local pet = petGUID and petService
-                and petService:GetPet(petGUID)
-
-            local resolvedSpeciesID =
-                speciesID or (pet and tonumber(pet.speciesID))
-
-            if not resolvedSpeciesID then
-              return
-            end
-
-            local petName = pet and pet.name
-
-            if not petName and C_PetJournal.GetPetInfoBySpeciesID then
-              petName = C_PetJournal.GetPetInfoBySpeciesID(
-                resolvedSpeciesID
-              )
-            end
-
-            dialog:Show(
-              petGUID,
-              resolvedSpeciesID,
-              petName
-            )
-          end
-        )
-      end
-
-      --------------------------------------------------
-      -- Hidden Pet
-      -------------------------------------------------
-      local hiddenPetService = addon.Services.HiddenPet
-
-      if hiddenPetService then
-        ------------------------------------------------
-        -- Owned pet
-        ------------------------------------------------
-        if petGUID then
-          if hiddenPetService:IsHidden(petGUID) then
-            root:CreateButton(
-              L["UNHIDE_PET"],
-              function()
-                hiddenPetService:Unhide(petGUID)
-                RefreshPetJournal()
-              end
-            )
-          else
-            root:CreateButton(
-              L["HIDE_PET"],
-              function()
-                hiddenPetService:Hide(petGUID)
-                RefreshPetJournal()
-              end
-            )
-          end
-
-          ------------------------------------------------
-          -- Uncollected pet
-          ------------------------------------------------
-        elseif speciesID then
-          if hiddenPetService:IsSpeciesHidden(speciesID) then
-            root:CreateButton(
-              L["UNHIDE_PET"],
-              function()
-                hiddenPetService:UnhideSpecies(speciesID)
-                RefreshPetJournal()
-              end
-            )
-          else
-            root:CreateButton(
-              L["HIDE_PET"],
-              function()
-                hiddenPetService:HideSpecies(speciesID)
-                RefreshPetJournal()
-              end
-            )
-          end
-        end
-      end
-
-      --------------------------------------------------
-      -- Everything below requires an owned pet
-      --------------------------------------------------
-      if not petGUID then
-        return
-      end
-
-      --------------------------------------------------
-      -- Pet Tag
-      --------------------------------------------------
-      local tagService = addon.Services.PetTag
-
-      if tagService then
-        local submenu = root:CreateButton(L["PET_TAG"])
-
-        for _, definition in ipairs(
-          tagService:GetDefinitions()
-        ) do
-          local tagID = definition.id
-
-          submenu:CreateRadio(
-            BuildTagMenuText(definition),
-
-            function(id)
-              return tagService:
-              HasTag(petGUID, id)
-            end,
-
-            function(id)
-              tagService:SetTag(petGUID, id)
+              hiddenPetService:Unhide(petGUID)
               RefreshPetJournal()
-              RefreshAllBattleSlotTagVisuals()
-              RefreshAllBattleSlotBreedVisuals()
-            end,
-
-            tagID
+            end
           )
-        end
-
-        local currentTag = tagService:GetTag(petGUID)
-
-        if currentTag then
-          submenu:CreateDivider()
-          submenu:CreateButton(
-            L["REMOVE_TAG"],
+        else
+          root:CreateButton(
+            L["HIDE_PET"],
             function()
-              tagService:ClearTag(petGUID)
+              hiddenPetService:Hide(petGUID)
               RefreshPetJournal()
-              RefreshAllBattleSlotTagVisuals()
-              RefreshAllBattleSlotBreedVisuals()
+            end
+          )
+        end
+
+        ------------------------------------------------
+        -- Uncollected pet
+        ------------------------------------------------
+      elseif speciesID then
+        if hiddenPetService:IsSpeciesHidden(speciesID) then
+          root:CreateButton(
+            L["UNHIDE_PET"],
+            function()
+              hiddenPetService:UnhideSpecies(speciesID)
+              RefreshPetJournal()
+            end
+          )
+        else
+          root:CreateButton(
+            L["HIDE_PET"],
+            function()
+              hiddenPetService:HideSpecies(speciesID)
+              RefreshPetJournal()
             end
           )
         end
       end
+    end
 
-      --------------------------------------------------
-      -- Levelling Queue
-      --------------------------------------------------
-      local queueService = addon.Services.LevellingQueue
+    --------------------------------------------------
+    -- Everything below requires an owned pet
+    --------------------------------------------------
+    if not petGUID then
+      return
+    end
 
-      if not queueService then
-        return
-      end
+    --------------------------------------------------
+    -- Pet Tag
+    --------------------------------------------------
+    local tagService = addon.Services.PetTag
 
-      local state = GetQueuePetState(petGUID)
+    if tagService then
+      local submenu = root:CreateButton(L["PET_TAG"])
 
-      if not state then
-        return
-      end
+      for _, definition in ipairs(
+        tagService:GetDefinitions()
+      ) do
+        local tagID = definition.id
 
-      --------------------------------------------------
-      -- Already in queue
-      --------------------------------------------------
-      if state.inQueue then
-        local queueMenu = root:CreateButton(L["LEVELLING_QUEUE"])
-        local index = queueService:GetIndex(petGUID)
-        local count = queueService:GetCount()
+        submenu:CreateRadio(
+          BuildTagMenuText(definition),
 
-        --------------------------------------------------
-        -- Move Up
-        --------------------------------------------------
-        local moveUp =
-            queueMenu:CreateButton(
-              L["MOVE_UP"],
-              function()
-                queueService:MoveUp(petGUID)
-              end
-            )
+          function(id)
+            return tagService:
+            HasTag(petGUID, id)
+          end,
 
-        moveUp:SetEnabled(
-          index ~= nil
-          and index > 1
-        )
-
-        --------------------------------------------------
-        -- Move Down
-        --------------------------------------------------
-        local moveDown =
-            queueMenu:CreateButton(
-              L["MOVE_DOWN"],
-              function()
-                queueService:
-                    MoveDown(
-                      petGUID
-                    )
-              end
-            )
-        moveDown:SetEnabled(
-          index ~= nil
-          and index < count
-        )
-
-        queueMenu:CreateDivider()
-
-        --------------------------------------------------
-        -- Remove
-        --------------------------------------------------
-        queueMenu:CreateButton(
-          L["REMOVE_FROM_QUEUE"],
-          function()
-            queueService:Remove(petGUID)
+          function(id)
+            tagService:SetTag(petGUID, id)
             RefreshPetJournal()
-          end
+            RefreshAllBattleSlotTagVisuals()
+            RefreshAllBattleSlotBreedVisuals()
+          end,
+
+          tagID
         )
-        return
       end
 
-      --------------------------------------------------
-      -- Not in queue
-      --------------------------------------------------
-      if state.canAdd then
-        root:CreateButton(
-          L["ADD_TO_QUEUE"],
+      local currentTag = tagService:GetTag(petGUID)
 
+      if currentTag then
+        submenu:CreateDivider()
+        submenu:CreateButton(
+          L["REMOVE_TAG"],
           function()
-            local success, errorMessage = queueService:Add(petGUID)
-            if not success then
-              addon.Logger:Warn(
-                errorMessage
-                or L["QUEUE_ERROR"]
-              )
-              return
-            end
+            tagService:ClearTag(petGUID)
             RefreshPetJournal()
+            RefreshAllBattleSlotTagVisuals()
+            RefreshAllBattleSlotBreedVisuals()
           end
         )
       end
     end
-  )
+
+    --------------------------------------------------
+    -- Levelling Queue
+    --------------------------------------------------
+    local queueService = addon.Services.LevellingQueue
+
+    if not queueService then
+      return
+    end
+
+    local state = GetQueuePetState(petGUID)
+
+    if not state then
+      return
+    end
+
+    --------------------------------------------------
+    -- Already in queue
+    --------------------------------------------------
+    if state.inQueue then
+      local queueMenu = root:CreateButton(L["LEVELLING_QUEUE"])
+      local index = queueService:GetIndex(petGUID)
+      local count = queueService:GetCount()
+
+      --------------------------------------------------
+      -- Move Up
+      --------------------------------------------------
+      local moveUp =
+          queueMenu:CreateButton(
+            L["MOVE_UP"],
+            function()
+              queueService:MoveUp(petGUID)
+            end
+          )
+
+      moveUp:SetEnabled(
+        index ~= nil
+        and index > 1
+      )
+
+      --------------------------------------------------
+      -- Move Down
+      --------------------------------------------------
+      local moveDown =
+          queueMenu:CreateButton(
+            L["MOVE_DOWN"],
+            function()
+              queueService:
+                  MoveDown(
+                    petGUID
+                  )
+            end
+          )
+      moveDown:SetEnabled(
+        index ~= nil
+        and index < count
+      )
+
+      queueMenu:CreateDivider()
+
+      --------------------------------------------------
+      -- Remove
+      --------------------------------------------------
+      queueMenu:CreateButton(
+        L["REMOVE_FROM_QUEUE"],
+        function()
+          queueService:Remove(petGUID)
+          RefreshPetJournal()
+        end
+      )
+      return
+    end
+
+    --------------------------------------------------
+    -- Not in queue
+    --------------------------------------------------
+    if state.canAdd then
+      root:CreateButton(
+        L["ADD_TO_QUEUE"],
+
+        function()
+          local success, errorMessage = queueService:Add(petGUID)
+          if not success then
+            addon.Logger:Warn(
+              errorMessage
+              or L["QUEUE_ERROR"]
+            )
+            return
+          end
+          RefreshPetJournal()
+        end
+      )
+    end
+  end
 
   self.PetMenuInstalled = true
 
@@ -2613,20 +1616,7 @@ function PetList:InstallHook()
     return true
   end
 
-  if type(_G.PetJournal_InitPetButton) ~= "function" then
-    return false
-  end
-
-  hooksecurefunc(
-    "PetJournal_InitPetButton",
-
-    function(button, elementData)
-      UpdatePetButton(
-        button,
-        elementData
-      )
-    end
-  )
+  if not addon.PetJournalModules.Independent:Ensure() then return false end
 
   hooksecurefunc(
     C_PetJournal,
@@ -2662,24 +1652,20 @@ function PetList:InstallHook()
 end
 
 function PetList:ApplyBreedDisplay()
-  local showBreed = IsBreedVisible()
-  local position = GetBreedPosition()
-
-  local letBattlePetBreedIDShowName = showBreed
-      and position == "afterName"
+  local letBattlePetBreedIDShowName = false -- independent rows render the suffix themselves
 
   addon.Services.Breed:
-      SetJournalNameDisplayEnabled(
-        letBattlePetBreedIDShowName
-      )
+      SetJournalNameDisplayEnabled(letBattlePetBreedIDShowName)
 
-  RefreshPetJournal()
+  addon.PetJournalModules.RefreshManager.RefreshImmediately()
 end
 
-function PetList:ApplyPetListLayout()
+function PetList:ApplyPetListLayout(deferRefresh)
   MovePetJournalScrollBoxUp()
   ApplyScrollBoxRowExtent()
-  RefreshPetJournal()
+  if not deferRefresh then
+    addon.PetJournalModules.RefreshManager.RefreshImmediately()
+  end
 end
 
 function PetList:Refresh()
@@ -2690,7 +1676,7 @@ function PetList:OnAddonLoaded(name)
   if name == "Blizzard_Collections" then
     self:InstallHook()
     self:InstallPetContextMenu()
-    self:ApplyPetListLayout()
+    self:ApplyPetListLayout(true)
     self:ApplyBreedDisplay()
     return
   end
@@ -2714,7 +1700,7 @@ function PetList:OnSettingChanged(key)
   self:ApplyBreedDisplay()
 end
 
-function PetList:RegisterRefreshEvent(eventName)
+function PetList:RegisterRefreshEvent(eventName, callback)
   if not eventName then
     return
   end
@@ -2723,9 +1709,20 @@ function PetList:RegisterRefreshEvent(eventName)
     eventName,
 
     function()
-      RefreshPetJournal()
+      if callback then
+        callback()
+      else
+        RefreshPetJournal()
+      end
     end
   )
+end
+
+local breedRefreshQueued = false
+
+local function FlushBattleSlotBreedRefresh()
+  breedRefreshQueued = false
+  RefreshAllBattleSlotBreedVisuals()
 end
 
 function PetList:Initialize()
@@ -2779,25 +1776,26 @@ function PetList:Initialize()
     C_PetJournal,
     "SetPetLoadOutInfo",
     function()
-      C_Timer.After(
-        0,
-        function()
-          RefreshAllBattleSlotBreedVisuals()
-        end
-      )
+      if not breedRefreshQueued then
+        breedRefreshQueued = true
+        C_Timer.After(0, FlushBattleSlotBreedRefresh)
+      end
     end
   )
 
   self:RegisterRefreshEvent(
-    addon.Events.TEAM_UPDATED
+    addon.Events.TEAM_UPDATED,
+    RefreshVisiblePetMembershipIcons
   )
 
   self:RegisterRefreshEvent(
-    addon.Events.TEAM_DELETED
+    addon.Events.TEAM_DELETED,
+    RefreshVisiblePetMembershipIcons
   )
 
   self:RegisterRefreshEvent(
-    addon.Events.PET_ADDED_TO_TEAM
+    addon.Events.PET_ADDED_TO_TEAM,
+    RefreshVisiblePetMembershipIcons
   )
 
   self:RegisterRefreshEvent(
@@ -2823,7 +1821,7 @@ end
 function PetList:Enable()
   self:InstallHook()
   self:InstallPetContextMenu()
-  self:ApplyPetListLayout()
+  self:ApplyPetListLayout(true)
   self:ApplyBreedDisplay()
 end
 

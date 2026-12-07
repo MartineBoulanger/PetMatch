@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local L = addon.L
+
 local PetTooltipService = {}
 
 function PetTooltipService:GetPetStats(petGUID)
@@ -169,7 +170,7 @@ end
 
 function PetTooltipService:ApplyExpansionData(pet)
   if not pet or not pet.speciesID then
-    addon.Logger:WARN(L["PET_NOT_FOUND"])
+    addon.Logger:Warn(L["PET_NOT_FOUND"])
     return
   end
 
@@ -178,7 +179,7 @@ function PetTooltipService:ApplyExpansionData(pet)
       and addon.Data.PetExpansion
 
   if not speciesInfo then
-    addon.Logger:WARN(L["PET_NOT_FOUND"])
+    addon.Logger:Warn(L["PET_NOT_FOUND"])
     return
   end
 

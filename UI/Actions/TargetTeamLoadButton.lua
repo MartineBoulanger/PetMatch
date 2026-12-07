@@ -1,6 +1,7 @@
 local _, addon = ...
 
 local L = addon.L
+
 local TargetTeamLoadButton = {}
 
 --------------------------------------------------
@@ -50,7 +51,7 @@ function TargetTeamLoadButton:Create()
   --------------------------------------------------
   -- Position
   --------------------------------------------------
-  local anchor = _G.PetJournalLoadoutPet1
+  local anchor = _G.PetMatchLoadoutPet1
 
   if anchor then
     button:SetPoint(

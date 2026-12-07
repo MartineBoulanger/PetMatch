@@ -1,7 +1,9 @@
 local _, addon = ...
 
 local L = addon.L
+
 local PetSlot = {}
+
 PetSlot.__index = PetSlot
 
 local ICON_WIDTH = 24

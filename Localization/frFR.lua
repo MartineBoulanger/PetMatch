@@ -540,6 +540,7 @@ L["JOURNAL_LIST"] = "Liste du journal des mascottes"
 L["TEAM_PETS"] = "Mascottes de l'équipe"
 L["QUEUE_PETS"] = "Mascottes de la file d'attente"
 L["TARGET_PETS"] = "Cibler les mascottes de la carte d'équipe"
+L["PET_BATTLE_SLOTS"] = "Emplacements de combat de mascottes"
 L["QUEUE_DESCRIPTION"] =
 "Choisissez si les mascottes de combat nouvellement acquises (niveau inférieur à 25) sont automatiquement ajoutées à la file d'attente de montée en niveau."
 L["AUTO_ADD_PET"] = "Ajouter automatiquement les nouvelles mascottes"

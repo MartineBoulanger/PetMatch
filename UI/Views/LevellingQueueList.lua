@@ -241,7 +241,7 @@ local function GetBattleSlotUnderMouse()
       if name then
         local slotIndex =
             name:match(
-              "^PetJournalLoadoutPet([123])$"
+              "^PetMatchLoadoutPet([123])$"
             )
 
         if slotIndex then
@@ -444,3 +444,4 @@ function LevellingQueueList:Refresh()
 end
 
 addon.UI.Views.LevellingQueueList = LevellingQueueList
+
