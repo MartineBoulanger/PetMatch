@@ -489,6 +489,8 @@ L["POSSIBLE_BREEDS"] = "Razas posibles"
 L["NO_DESCRIPTION"] = "No hay descripción disponible."
 L["NOT_COLLECTED"] = "No recolectado"
 L["COLLECTED_COUNT"] = "Recogido %d/%d"
+L["PET_CARD_TRADEABLE"] = "Se puede intercambiar"
+L["PET_CARD_UNIQUE"] = "Único"
 
 -- UI/Views
 L["QUEUE"] = "Cola"
@@ -497,7 +499,7 @@ L["LESSER_PET_TREAT"] = "Golosina menor para mascota"
 L["ULTIMATE_STONE"] = "Piedra definitiva de entrenamiento de combate"
 L["FLAWLESS_STONE"] = "Piedra impecable de entrenamiento de combate"
 L["MARKED_STONE"] = "Piedra de batalla impecable marcada"
-L["LEVELLING_PET_ALL"] = "Agregar todas las mascotas en entrenamiento"
+L["LEVELLING_PET_ALL"] = "Añadir mascotas en proceso de subida de nivel"
 L["QUEUE_IMPORT"] = "Importar cola"
 L["QUEUE_EXPORT"] = "Exportar cola"
 L["CLEAR_QUEUE"] = "Limpiar cola de entrenamiento"
@@ -589,3 +591,12 @@ L["RELEASE_CONFIRMATION_WARNING"] =
 "|cffff4040ADVERTENCIA - ¡PÉRDIDA PERMANENTE DE MASCOTA!|r Desactivar la confirmación puede liberar permanentemente a una mascota sin previo aviso. Esta acción no se puede deshacer."
 L["DEFAULT_BLIZZARD_BEHAVIOUR"] = "Comportamiento predeterminado de Blizzard"
 L["TURN_CONFIRMATION_OFF"] = "Desactivar el cuadro de diálogo de confirmación"
+
+-- Filter recovery commands
+L["SLASH_HELP_RESET_FILTERS"] =
+"/pm resetfilters - Restablece los filtros de Blizzard para que coincidan con la configuración de PetMatch."
+L["SLASH_HELP_HELP"] = "/pm help - Muestra los comandos disponibles."
+L["SLASH_FILTERS_RESET"] =
+"Se han revisado y restablecido los filtros del Diario de mascotas de Blizzard. Se ha solicitado la actualización de la lista de mascotas."
+L["SLASH_FILTERS_FAILED"] =
+"No se han podido restablecer los filtros del Diario de mascotas de Blizzard. Por favor, inténtalo de nuevo o recarga la interfaz de usuario."

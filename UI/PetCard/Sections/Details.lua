@@ -126,7 +126,7 @@ function Details:Create(parent)
     instance.Frame,
     "TOPLEFT",
     INNER_PADDING,
-    -INNER_PADDING
+    -INNER_PADDING + 2
   )
 
   instance.StatsFrame:SetPoint(
@@ -154,6 +154,17 @@ function Details:Create(parent)
 
   instance.CollectedText:SetJustifyH("LEFT")
   instance.CollectedText:SetText("")
+
+  instance.OwnershipText = instance.Frame:CreateFontString(
+    nil, "OVERLAY", "GameFontHighlightSmall"
+  )
+
+  instance.OwnershipText:SetPoint(
+    "BOTTOMLEFT", instance.CollectedText, "TOPLEFT", 0, 2
+  )
+
+  instance.OwnershipText:SetJustifyH("LEFT")
+  instance.OwnershipText:SetText("")
 
   return instance
 end
@@ -248,6 +259,32 @@ function Details:UpdateCollected(speciesID)
   )
 end
 
+function Details:UpdateOwnership(speciesID)
+  self.OwnershipText:SetText("")
+
+  speciesID = tonumber(speciesID)
+
+  if not speciesID then
+    return
+  end
+
+
+  local tradable, unique = select(9, C_PetJournal.GetPetInfoBySpeciesID(speciesID))
+
+  local text = ""
+
+  if tradable == true then
+    text = "|cff1eff00" .. L["PET_CARD_TRADEABLE"] .. "|r"
+  end
+
+  if unique == true then
+    if text ~= "" then text = text .. " / " end
+    text = text .. "|cffffd100" .. L["PET_CARD_UNIQUE"] .. "|r"
+  end
+
+  self.OwnershipText:SetText(text)
+end
+
 function Details:SetPet(pet)
   if not pet then
     self:CancelModelTimer()
@@ -255,12 +292,14 @@ function Details:SetPet(pet)
     self.Background:SetPet(nil)
     self.Stats:SetPet(nil)
     self:UpdateCollected(nil)
+    self:UpdateOwnership(nil)
     return
   end
 
   self.Background:SetPet(pet)
   self.Stats:SetPet(pet)
   self:UpdateCollected(pet.speciesID)
+  self:UpdateOwnership(pet.speciesID)
 
   self:SchedulePetModel(
     pet.displayID,

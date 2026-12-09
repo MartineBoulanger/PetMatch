@@ -7,7 +7,8 @@ Stats.__index = Stats
 local INFO_ROW_HEIGHT = 18
 local STAT_ROW_HEIGHT = 16
 local ROW_SPACING = 2
-local SECTION_SPACING = 6
+local SECTION_SPACING = 4
+local EXPANSION_SPACING = 0
 local ICON_SIZE = 14
 
 local STAT_ICONS = {
@@ -204,7 +205,7 @@ function Stats:Create(parent)
     instance.Level,
     "BOTTOMLEFT",
     0,
-    -ROW_SPACING
+    -EXPANSION_SPACING
   )
 
   instance.Expansion:SetPoint(
@@ -212,7 +213,7 @@ function Stats:Create(parent)
     instance.Level,
     "BOTTOMRIGHT",
     0,
-    -ROW_SPACING
+    -EXPANSION_SPACING
   )
 
   --------------------------------------------------
@@ -300,7 +301,7 @@ function Stats:Create(parent)
   local totalHeight =
       (INFO_ROW_HEIGHT * 2)
       + (STAT_ROW_HEIGHT * 3)
-      + ROW_SPACING
+      + EXPANSION_SPACING
       + SECTION_SPACING
       + (ROW_SPACING * 2)
 

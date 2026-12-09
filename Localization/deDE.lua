@@ -487,6 +487,8 @@ L["POSSIBLE_BREEDS"] = "Mögliche Züchtungen"
 L["NO_DESCRIPTION"] = "Keine Beschreibung verfügbar."
 L["NOT_COLLECTED"] = "Nicht gesammelt"
 L["COLLECTED_COUNT"] = "Gesammelt %d/%d"
+L["PET_CARD_TRADEABLE"] = "Handelbar"
+L["PET_CARD_UNIQUE"] = "Einzigartig"
 
 -- UI/Views
 L["QUEUE"] = "Warteschlange"
@@ -495,7 +497,7 @@ L["LESSER_PET_TREAT"] = "Kleines Leckerli"
 L["ULTIMATE_STONE"] = "Ultimativer Kampfübungsstein"
 L["FLAWLESS_STONE"] = "Makelloser Kampfübungsstein"
 L["MARKED_STONE"] = "Gekennzeichneter makelloser Kampfübungsstein"
-L["LEVELLING_PET_ALL"] = "Alle Levelhaustiere hinzufügen"
+L["LEVELLING_PET_ALL"] = "Haustiere zum Aufleveln hinzufügen"
 L["QUEUE_IMPORT"] = "Importiere Warteschlange"
 L["QUEUE_EXPORT"] = "Exportiere Warteschlange"
 L["CLEAR_QUEUE"] = "Levelwarteschlange leeren"
@@ -588,3 +590,12 @@ L["RELEASE_CONFIRMATION_WARNING"] =
 "|cffff4040WARNUNG – DAUERHAFTER HAUSTIERVERLUST!|r Durch das Deaktivieren der Bestätigung kann ein Haustier ohne weitere Warnung dauerhaft freigelassen werden. Diese Aktion kann nicht rückgängig gemacht werden."
 L["DEFAULT_BLIZZARD_BEHAVIOUR"] = "Standardverhalten von Blizzard"
 L["TURN_CONFIRMATION_OFF"] = "Bestätigungsdialog ausschalten"
+
+-- Filter recovery commands
+L["SLASH_HELP_RESET_FILTERS"] =
+"/pm resetfilters – Setzt die Blizzard-Filter so zurück, dass sie den PetMatch-Einstellungen entsprechen."
+L["SLASH_HELP_HELP"] = "/pm help – Zeigt die verfügbaren Befehle an."
+L["SLASH_FILTERS_RESET"] =
+"Die Filter im Blizzard-Haustierjournal wurden überprüft und zurückgesetzt. Eine Aktualisierung der Haustierliste wurde angefordert."
+L["SLASH_FILTERS_FAILED"] =
+"Die Filter im Blizzard-Haustierjournal konnten nicht zurückgesetzt werden. Bitte versuche es erneut oder lade die Benutzeroberfläche (UI) neu."

@@ -487,6 +487,8 @@ L["POSSIBLE_BREEDS"] = "가능한 품종"
 L["NO_DESCRIPTION"] = "설명이 없습니다."
 L["NOT_COLLECTED"] = "수집하지 않음"
 L["COLLECTED_COUNT"] = "수집됨 %d/%d"
+L["PET_CARD_TRADEABLE"] = "거래 가능"
+L["PET_CARD_UNIQUE"] = "고유"
 
 -- UI/Views
 L["QUEUE"] = "대기열"
@@ -495,7 +497,7 @@ L["LESSER_PET_TREAT"] = "하급 애완동물 간식"
 L["ULTIMATE_STONE"] = "최상급 전투 훈련석"
 L["FLAWLESS_STONE"] = "완벽한 전투 훈련석"
 L["MARKED_STONE"] = "표식 있는 완벽한 전투석"
-L["LEVELLING_PET_ALL"] = "모든 레벨업 대상 애완동물 추가"
+L["LEVELLING_PET_ALL"] = "육성 중인 펫 추가"
 L["QUEUE_IMPORT"] = "대기열 가져오기"
 L["QUEUE_EXPORT"] = "대기열 내보내기"
 L["CLEAR_QUEUE"] = "레벨업 대기열 비우기"
@@ -586,3 +588,9 @@ L["RELEASE_CONFIRMATION_WARNING"] =
 "|cffff4040경고 - 영구적인 애완동물 손실!|r 확인을 비활성화하면 추가 경고 없이 애완동물이 영구적으로 풀려날 수 있습니다. 이 작업은 취소할 수 없습니다."
 L["DEFAULT_BLIZZARD_BEHAVIOUR"] = "기본 블리자드 동작"
 L["TURN_CONFIRMATION_OFF"] = "확인 대화상자 끄기"
+
+-- Filter recovery commands
+L["SLASH_HELP_RESET_FILTERS"] = "/pm resetfilters - 블리자드 필터를 PetMatch 설정과 일치하도록 복원합니다."
+L["SLASH_HELP_HELP"] = "/pm help - 사용 가능한 명령어를 표시합니다."
+L["SLASH_FILTERS_RESET"] = "블리자드 애완동물 도감 필터를 확인하고 복원했습니다. 애완동물 목록 새로고침을 요청했습니다."
+L["SLASH_FILTERS_FAILED"] = "블리자드 애완동물 도감 필터를 복원할 수 없습니다. 다시 시도하거나 사용자 인터페이스(UI)를 새로고침해 주십시오."

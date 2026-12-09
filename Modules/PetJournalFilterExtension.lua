@@ -668,41 +668,6 @@ local function RefreshSorting()
   FilterExtension:ApplyFilters()
 end
 
-local function SyncCollectionFilters()
-  local targetCollected = CollectedFilter
-  local targetNotCollected = NotCollectedFilter
-
-  if ShowHiddenPets and not CollectedFilter
-      and not NotCollectedFilter then
-    targetCollected = true
-    targetNotCollected = true
-  end
-
-  local currentCollected =
-      PetJournalFilterDropdown_GetCollectedFilter()
-
-  local currentNotCollected =
-      PetJournalFilterDropdown_GetNotCollectedFilter()
-
-  local changed = false
-
-  if currentCollected ~= targetCollected then
-    changed = true
-    PetJournalFilterDropdown_SetCollectedFilter(
-      targetCollected
-    )
-  end
-
-  if currentNotCollected ~= targetNotCollected then
-    changed = true
-    PetJournalFilterDropdown_SetNotCollectedFilter(
-      targetNotCollected
-    )
-  end
-
-  return changed
-end
-
 local function HasLevel25Pet(speciesID)
   speciesID = tonumber(speciesID)
 
@@ -879,35 +844,7 @@ local function AddCheckAllButtons(submenu, filter, options, onChanged)
   )
 end
 
-local function SyncNativePetTypes()
-  local hasSelection = HasSelection(Filters.petTypes, PET_TYPES)
-
-  for _, petType in ipairs(PET_TYPES) do
-    local shouldBeChecked =
-        not hasSelection or Filters.petTypes[petType] == true
-
-    if C_PetJournal.IsPetTypeChecked(petType) ~= shouldBeChecked then
-      C_PetJournal.SetPetTypeFilter(petType, shouldBeChecked)
-    end
-  end
-end
-
-local function SyncNativeSources()
-  local hasSelection = HasSelection(Filters.sources, PET_SOURCES)
-
-  for _, sourceIndex in ipairs(PET_SOURCES) do
-    local shouldBeChecked =
-        not hasSelection or Filters.sources[sourceIndex] == true
-
-    if C_PetJournal.IsPetSourceChecked(sourceIndex) ~= shouldBeChecked then
-      C_PetJournal.SetPetSourceChecked(sourceIndex, shouldBeChecked)
-    end
-  end
-end
-
-local function SyncNativeFilters()
-  SyncNativePetTypes()
-  SyncNativeSources()
+local function RefreshLocalFilters()
   RefreshSorting()
 end
 
@@ -943,8 +880,8 @@ function FilterExtension:RestoreFilterSnapshot(snapshot)
   --------------------------------------------------
   -- Collection filters
   --------------------------------------------------
-  CollectedFilter = snapshot.collected == true
-  NotCollectedFilter = snapshot.notCollected == true
+  CollectedFilter = snapshot.collected ~= false
+  NotCollectedFilter = snapshot.notCollected ~= false
   ShowHiddenPets = snapshot.showHidden == true
 
   --------------------------------------------------
@@ -988,11 +925,8 @@ function FilterExtension:RestoreFilterSnapshot(snapshot)
   end
 
   --------------------------------------------------
-  -- Sync Blizzard filters
+  -- Local filter state is applied by the queued refresh below.
   --------------------------------------------------
-  SyncNativePetTypes()
-  SyncNativeSources()
-  SyncCollectionFilters()
 
   --------------------------------------------------
   -- Refresh UI
@@ -1568,7 +1502,7 @@ local function CreatePetFamiliesMenu(owner, root)
     submenu,
     Filters.petTypes,
     PET_TYPES,
-    SyncNativePetTypes
+    RefreshLocalFilters
   )
 
   for _, petType in ipairs(PET_TYPES) do
@@ -1585,7 +1519,7 @@ local function CreatePetFamiliesMenu(owner, root)
         Toggle(
           Filters.petTypes,
           currentPetType,
-          SyncNativePetTypes
+          RefreshLocalFilters
         )
 
         return MenuResponse.Refresh
@@ -1687,7 +1621,7 @@ local function CreateSourcesMenu(owner, root)
     submenu,
     Filters.sources,
     PET_SOURCES,
-    SyncNativeSources
+    RefreshLocalFilters
   )
 
   for _, sourceIndex in ipairs(PET_SOURCES) do
@@ -1704,7 +1638,7 @@ local function CreateSourcesMenu(owner, root)
         Toggle(
           Filters.sources,
           currentSource,
-          SyncNativeSources
+          RefreshLocalFilters
         )
 
         return MenuResponse.Refresh
@@ -2166,7 +2100,6 @@ local function CreateUnifiedSortMenu(root)
       SortOptions.favoritesFirst = true
       SortOptions.reverse = false
 
-      C_PetJournal.SetPetSortParameter(LE_SORT_BY_NAME)
       RefreshSorting()
       return MenuResponse.Refresh
     end
@@ -2384,6 +2317,8 @@ function FilterExtension:SetupFilterDropdown()
   end
 
   local dropdown = PetJournal.FilterDropdown
+  if self.FilterMenuInstalled then return end
+  self.FilterMenuInstalled = true
 
   dropdown:SetWidth(90)
 
@@ -2419,9 +2354,7 @@ function FilterExtension:SetupFilterDropdown()
         function()
           CollectedFilter = not CollectedFilter
 
-          if not SyncCollectionFilters() then
-            RefreshSorting()
-          end
+          RefreshSorting()
 
           return MenuResponse.Refresh
         end
@@ -2437,9 +2370,7 @@ function FilterExtension:SetupFilterDropdown()
         function()
           NotCollectedFilter = not NotCollectedFilter
 
-          if not SyncCollectionFilters() then
-            RefreshSorting()
-          end
+          RefreshSorting()
 
           return MenuResponse.Refresh
         end
@@ -2455,9 +2386,7 @@ function FilterExtension:SetupFilterDropdown()
         function()
           ShowHiddenPets = not ShowHiddenPets
 
-          if not SyncCollectionFilters() then
-            RefreshSorting()
-          end
+          RefreshSorting()
 
           return MenuResponse.Refresh
         end
@@ -2546,7 +2475,9 @@ function FilterExtension:HideBlizzardResetButton()
 
   local dropdown = PetJournal.FilterDropdown
 
-  if dropdown.ResetButton then
+  if dropdown.ResetButton and not self.ResetButtonHooked then
+    self.ResetButtonHooked = true
+
     dropdown.ResetButton:Hide()
     dropdown.ResetButton:SetAlpha(0)
     dropdown.ResetButton:EnableMouse(false)
@@ -3142,9 +3073,6 @@ function FilterExtension:ResetFiltersOnly()
 
   ClearSearchFilter()
 
-  SyncNativePetTypes()
-  SyncNativeSources()
-
   RefreshSorting()
 
   if PetJournal and PetJournal.FilterDropdown
@@ -3223,12 +3151,6 @@ function FilterExtension:ResetAllFilters()
 
   wipe(SortLevels)
 
-  C_PetJournal.SetPetSortParameter(
-    LE_SORT_BY_NAME
-  )
-
-  SyncNativePetTypes()
-  SyncNativeSources()
 
   RefreshSorting()
 
@@ -3575,31 +3497,40 @@ function FilterExtension:ApplyFilters()
   ReleaseItemList(BuildItems)
 
   local items = BuildItems
-  local petCount = C_PetJournal.GetNumPets()
+  local data = addon.Services.PetJournalFilterData
+  local sourceMap
+
+  if HasSelection(Filters.sources, PET_SOURCES) then
+    sourceMap = data:GetSources()
+    if not sourceMap then
+      return
+    end
+  end
+
+  local rows = data:GetRows()
+  if not rows then
+    return
+  end
+
   local typeFilter = addon.Services.PetTypeFilter
   local searchText = string.lower(AdvancedSearch.nativeText or "")
 
-  for index = 1, petCount do
-    local petID,
-    speciesID,
-    isOwned,
-    _customName,
-    level,
-    favorite,
-    _isRevoked,
-    name,
-    _icon,
-    petType,
-    _creatureID,
-    _sourceText,
-    _description,
-    _isHatchable,
-    canBattle,
-    tradable = C_PetJournal.GetPetInfoByIndex(index)
+  for index, row in ipairs(rows) do
+    local petID, speciesID, isOwned, _customName, level, favorite,
+    name, _icon, petType, _sourceText, _description, canBattle, tradable = unpack(row, 1, 13)
 
-    local matchesSearch = true
+    local matchesSearch = MatchesFilter(Filters.petTypes, PET_TYPES, petType)
+    if matchesSearch and sourceMap then
+      matchesSearch = false
+      for _, source in ipairs(PET_SOURCES) do
+        if Filters.sources[source] and sourceMap[source] and sourceMap[source][speciesID] then
+          matchesSearch = true
+          break
+        end
+      end
+    end
 
-    if searchText ~= "" then
+    if matchesSearch and searchText ~= "" then
       matchesSearch =
           string.find(string.lower(name or ""), searchText, 1, true) ~= nil
           or string.find(string.lower(_customName or ""), searchText, 1, true) ~= nil
@@ -3741,9 +3672,7 @@ function FilterExtension:HookSearchBox()
       if nativeText ~= LastNativeSearchText then
         LastNativeSearchText = nativeText
 
-        -- Keep Blizzard's search clear so ability
-        -- descriptions cannot be filtered out early.
-        C_PetJournal.SetSearchFilter("")
+        -- Search is entirely local.
       end
 
       QueueImmediateApplyFilters()
@@ -3755,7 +3684,6 @@ function FilterExtension:Initialize()
   InitializeFilters()
 
   wipe(SortLevels)
-  C_PetJournal.SetPetSortParameter(LE_SORT_BY_NAME)
 
   self.EventFrame = CreateFrame("Frame")
   self.EventFrame:RegisterEvent("ADDON_LOADED")
@@ -3773,9 +3701,15 @@ function FilterExtension:Initialize()
           FilterExtension:CreatePetTypeFilterBar()
           FilterExtension:CreateFilterBar()
           FilterExtension:HideBlizzardResetButton()
-          SyncNativeFilters()
+          RefreshLocalFilters()
         end
       elseif event == "PET_JOURNAL_LIST_UPDATE" then
+        local data = addon.Services.PetJournalFilterData
+
+        if not data:IsBusy() then
+          data:InvalidateRows()
+        end
+
         if restoringSavedFilter then
           return
         end
@@ -3818,7 +3752,7 @@ function FilterExtension:Initialize()
   self:HideBlizzardResetButton()
 
   if PetJournal and PetJournal.FilterDropdown then
-    SyncNativeFilters()
+    RefreshLocalFilters()
   end
 end
 

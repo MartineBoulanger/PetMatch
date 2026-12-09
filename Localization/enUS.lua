@@ -483,6 +483,8 @@ L["POSSIBLE_BREEDS"] = "Possible Breeds"
 L["NO_DESCRIPTION"] = "No description available."
 L["NOT_COLLECTED"] = "Not Collected"
 L["COLLECTED_COUNT"] = "Collected %d/%d"
+L["PET_CARD_TRADEABLE"] = "Tradeable"
+L["PET_CARD_UNIQUE"] = "Unique"
 
 -- UI/Views
 L["QUEUE"] = "Queue"
@@ -491,7 +493,7 @@ L["LESSER_PET_TREAT"] = "Lesser Pet Treat"
 L["ULTIMATE_STONE"] = "Ultimate Battle-Training Stone"
 L["FLAWLESS_STONE"] = "Flawless Battle-Training Stone"
 L["MARKED_STONE"] = "Marked Flawless Battle-Stone"
-L["LEVELLING_PET_ALL"] = "Add All Levelling Pets"
+L["LEVELLING_PET_ALL"] = "Add Levelling Pets"
 L["QUEUE_IMPORT"] = "Import Queue"
 L["QUEUE_EXPORT"] = "Export Queue"
 L["CLEAR_QUEUE"] = "Clear Levelling Queue"
@@ -583,3 +585,9 @@ L["RELEASE_CONFIRMATION_WARNING"] =
 "|cffff4040WARNING - PERMANENT PET LOSS!|r Disabling confirmation may permanently release a pet without further warning. This action cannot be undone."
 L["DEFAULT_BLIZZARD_BEHAVIOUR"] = "Default Blizzard Behaviour"
 L["TURN_CONFIRMATION_OFF"] = "Turn Confirmation Dialog Off"
+
+-- Filter recovery commands
+L["SLASH_HELP_RESET_FILTERS"] = "/pm resetfilters - Restore Blizzard filters to match PetMatch settings."
+L["SLASH_HELP_HELP"] = "/pm help - Show available commands."
+L["SLASH_FILTERS_RESET"] = "Blizzard Pet Journal filters checked and restored. Pet list refresh requested."
+L["SLASH_FILTERS_FAILED"] = "Unable to restore Blizzard Pet Journal filters. Please try again or reload your UI."

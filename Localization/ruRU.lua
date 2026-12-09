@@ -487,6 +487,8 @@ L["POSSIBLE_BREEDS"] = "Возможные породы"
 L["NO_DESCRIPTION"] = "Описание отсутствует."
 L["NOT_COLLECTED"] = "Не в коллекции"
 L["COLLECTED_COUNT"] = "Собрано %d/%d"
+L["PET_CARD_TRADEABLE"] = "Можно передать"
+L["PET_CARD_UNIQUE"] = "Уникальный"
 
 -- UI/Views
 L["QUEUE"] = "Очередь"
@@ -495,7 +497,7 @@ L["LESSER_PET_TREAT"] = "Малое лакомство для питомца"
 L["ULTIMATE_STONE"] = "Высший тренировочный камень"
 L["FLAWLESS_STONE"] = "Безупречный тренировочный камень"
 L["MARKED_STONE"] = "Меченый безупречный камень"
-L["LEVELLING_PET_ALL"] = "Добавить всех питомцев для прокачки"
+L["LEVELLING_PET_ALL"] = "Добавить питомцев для прокачки"
 L["QUEUE_IMPORT"] = "Импорт очереди"
 L["QUEUE_EXPORT"] = "Экспорт очереди"
 L["CLEAR_QUEUE"] = "Очистить очередь прокачки"
@@ -588,3 +590,11 @@ L["RELEASE_CONFIRMATION_WARNING"] =
 "|cffff4040ВНИМАНИЕ — ПОТЕРЯ ПИТОМЦА!|r Отключение подтверждения может навсегда освободить питомца без дальнейшего предупреждения. Это действие нельзя отменить."
 L["DEFAULT_BLIZZARD_BEHAVIOUR"] = "Поведение Blizzard по умолчанию"
 L["TURN_CONFIRMATION_OFF"] = "Выключить диалоговое окно подтверждения"
+
+-- Filter recovery commands
+L["SLASH_HELP_RESET_FILTERS"] = "/pm resetfilters — восстановить фильтры Blizzard в соответствии с настройками PetMatch."
+L["SLASH_HELP_HELP"] = "/pm help — показать доступные команды."
+L["SLASH_FILTERS_RESET"] =
+"Фильтры в журнале питомцев Blizzard проверены и восстановлены. Запрошено обновление списка питомцев."
+L["SLASH_FILTERS_FAILED"] =
+"Не удалось восстановить фильтры в журнале питомцев Blizzard. Пожалуйста, попробуйте еще раз или перезагрузите интерфейс."

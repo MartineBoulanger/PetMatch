@@ -1,5 +1,5 @@
 ## Interface: 120105,120107
-## Version: 1.25.0
+## Version: 1.26.0
 ## Title: PetMatch
 ## Notes: Advanced pet battle management system.
 ## Author: FwenTheHunter
@@ -71,6 +71,7 @@ Services/PetNotesService.lua
 Services/PetTypeFilterService.lua
 Services/TeamStatisticsService.lua
 Services/TargetTeamService.lua
+Services/PetJournalFilterData.lua
 Services/PetCollectionStatsService.lua
 Services/HiddenPetService.lua
 Services/TeamSetupService.lua
@@ -179,7 +180,7 @@ Modules/PetJournal/SearchEngine.lua
 Modules/PetJournal/DataProvider.lua
 Modules/PetJournal/RefreshManager.lua
 
-# Modules/Slash.lua
+Modules/Slash.lua
 Modules/PetList.lua
 Modules/AbilitySearch.lua
 Modules/PetJournalFilterExtension.lua

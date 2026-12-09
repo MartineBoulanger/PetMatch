@@ -490,6 +490,8 @@ L["POSSIBLE_BREEDS"] = "Races possibles"
 L["NO_DESCRIPTION"] = "Aucune description disponible."
 L["NOT_COLLECTED"] = "Non collectionné"
 L["COLLECTED_COUNT"] = "Collecté %d/%d"
+L["PET_CARD_TRADEABLE"] = "Échangeable"
+L["PET_CARD_UNIQUE"] = "Unique"
 
 -- UI/Views
 L["QUEUE"] = "File d'attente"
@@ -498,7 +500,7 @@ L["LESSER_PET_TREAT"] = "Friandise pour mascotte inférieure"
 L["ULTIMATE_STONE"] = "Pierre d'entraînement au combat ultime"
 L["FLAWLESS_STONE"] = "Pierre d'entraînement au combat sans défaut"
 L["MARKED_STONE"] = "Pierre sans défaut marquée"
-L["LEVELLING_PET_ALL"] = "Ajouter tous les mascottes à monter en niveau"
+L["LEVELLING_PET_ALL"] = "Ajouter des familiers à faire progresser"
 L["QUEUE_IMPORT"] = "Importer la file d'attente"
 L["QUEUE_EXPORT"] = "Exporter la file d'attente"
 L["CLEAR_QUEUE"] = "Vider la file d'attente de montée en niveau"
@@ -591,3 +593,12 @@ L["RELEASE_CONFIRMATION_WARNING"] =
 "|cffff4040AVERTISSEMENT – PERTE PERMANENTE D'ANIMAL !|r La désactivation de la confirmation peut libérer définitivement un animal sans autre avertissement. Cette action ne peut pas être annulée."
 L["DEFAULT_BLIZZARD_BEHAVIOUR"] = "Comportement Blizzard par défaut"
 L["TURN_CONFIRMATION_OFF"] = "Désactiver la boîte de dialogue de confirmation"
+
+-- Filter recovery commands
+L["SLASH_HELP_RESET_FILTERS"] =
+"/pm resetfilters - Rétablit les filtres de Blizzard pour qu'ils correspondent aux paramètres de PetMatch."
+L["SLASH_HELP_HELP"] = "/pm help - Affiche les commandes disponibles."
+L["SLASH_FILTERS_RESET"] =
+"Les filtres du Journal des mascottes de Blizzard ont été vérifiés et rétablis. Actualisation de la liste des mascottes demandée."
+L["SLASH_FILTERS_FAILED"] =
+"Impossible de rétablir les filtres du Journal des mascottes de Blizzard. Veuillez réessayer ou recharger votre interface."

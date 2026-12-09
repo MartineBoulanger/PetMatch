@@ -28,124 +28,21 @@ local function GetOwnedSpeciesQuality(pets, petGUIDs)
 end
 
 local function GetCollectibleSpecies()
-  ------------------------------------------------
-  -- Save Pet Journal state
-  ------------------------------------------------
-  local collectedChecked =
-      C_PetJournal.IsFilterChecked(
-        LE_PET_JOURNAL_FILTER_COLLECTED
-      )
+  local species, seen = {}, {}
 
-  local notCollectedChecked =
-      C_PetJournal.IsFilterChecked(
-        LE_PET_JOURNAL_FILTER_NOT_COLLECTED
-      )
+  local rows = addon.Services.PetJournalFilterData:GetRows()
 
-  local sourceFilters = {}
-
-  for sourceIndex = 1,
-  C_PetJournal.GetNumPetSources() do
-    sourceFilters[sourceIndex] =
-        C_PetJournal.IsPetSourceChecked(sourceIndex)
+  if not rows then
+    return species
   end
 
-  local typeFilters = {}
+  for _, row in ipairs(rows) do
+    local id, family, obtainable = row[2], row[9], row[14]
 
-  for petType = 1,
-  C_PetJournal.GetNumPetTypes() do
-    typeFilters[petType] =
-        C_PetJournal.IsPetTypeChecked(petType)
-  end
-
-  local searchFilter = C_PetJournal.GetSearchFilter()
-
-  ------------------------------------------------
-  -- Show complete journal
-  ------------------------------------------------
-  C_PetJournal.ClearSearchFilter()
-
-  C_PetJournal.SetFilterChecked(
-    LE_PET_JOURNAL_FILTER_COLLECTED,
-    true
-  )
-
-  C_PetJournal.SetFilterChecked(
-    LE_PET_JOURNAL_FILTER_NOT_COLLECTED,
-    true
-  )
-
-  C_PetJournal.SetAllPetSourcesChecked(
-    true
-  )
-
-  C_PetJournal.SetAllPetTypesChecked(
-    true
-  )
-
-  ------------------------------------------------
-  -- Collect unique species
-  ------------------------------------------------
-  local species = {}
-  local seenSpecies = {}
-
-  local numPets = C_PetJournal.GetNumPets()
-  numPets = tonumber(numPets) or 0
-
-  for index = 1, numPets do
-    local info = {
-      C_PetJournal.GetPetInfoByIndex(index),
-    }
-
-    local speciesID = info[2]
-    local petType = info[10]
-    local obtainable = info[18]
-
-    if speciesID and obtainable ~= false
-        and not seenSpecies[speciesID] then
-      seenSpecies[speciesID] = true
-      species[#species + 1] = {
-        speciesID = speciesID,
-        petType = petType,
-      }
+    if id and obtainable ~= false and not seen[id] then
+      seen[id] = true
+      species[#species + 1] = { speciesID = id, petType = family }
     end
-  end
-
-  ------------------------------------------------
-  -- Restore Pet Journal state
-  ------------------------------------------------
-  C_PetJournal.SetFilterChecked(
-    LE_PET_JOURNAL_FILTER_COLLECTED,
-    collectedChecked
-  )
-
-  C_PetJournal.SetFilterChecked(
-    LE_PET_JOURNAL_FILTER_NOT_COLLECTED,
-    notCollectedChecked
-  )
-
-  for sourceIndex, checked
-  in pairs(sourceFilters) do
-    C_PetJournal.SetPetSourceChecked(
-      sourceIndex,
-      checked
-    )
-  end
-
-  for petType, checked
-  in pairs(typeFilters) do
-    C_PetJournal.SetPetTypeFilter(
-      petType,
-      checked
-    )
-  end
-
-  if searchFilter
-      and searchFilter ~= "" then
-    C_PetJournal.SetSearchFilter(
-      searchFilter
-    )
-  else
-    C_PetJournal.ClearSearchFilter()
   end
 
   return species
@@ -332,141 +229,26 @@ end
 -- Pet Source statistics
 --------------------------------------------------
 function PetCollectionStatsService:GetSourceStats()
-  local petJournal = addon.Services.PetJournal
+  local journal = addon.Services.PetJournal
 
-  petJournal:EnsureIndex()
+  journal:EnsureIndex()
 
-  ------------------------------------------------
-  -- Save Pet Journal state
-  ------------------------------------------------
-  local collectedChecked =
-      C_PetJournal.IsFilterChecked(
-        LE_PET_JOURNAL_FILTER_COLLECTED
-      )
-
-  local notCollectedChecked =
-      C_PetJournal.IsFilterChecked(
-        LE_PET_JOURNAL_FILTER_NOT_COLLECTED
-      )
-
-  local sourceFilters = {}
-
-  local numSources =
-      C_PetJournal.GetNumPetSources()
-
-  for sourceID = 1, numSources do
-    sourceFilters[sourceID] =
-        C_PetJournal.IsPetSourceChecked(
-          sourceID
-        )
+  local collectible = {}
+  for _, pet in ipairs(GetCollectibleSpecies()) do
+    collectible[pet.speciesID] = true
   end
 
-  local typeFilters = {}
-
-  local numTypes =
-      C_PetJournal.GetNumPetTypes()
-
-  for petType = 1, numTypes do
-    typeFilters[petType] =
-        C_PetJournal.IsPetTypeChecked(
-          petType
-        )
-  end
-
-  local searchFilter =
-      C_PetJournal.GetSearchFilter()
-
-  ------------------------------------------------
-  -- Prepare complete journal
-  ------------------------------------------------
-  C_PetJournal.ClearSearchFilter()
-
-  C_PetJournal.SetFilterChecked(
-    LE_PET_JOURNAL_FILTER_COLLECTED,
-    true
-  )
-
-  C_PetJournal.SetFilterChecked(
-    LE_PET_JOURNAL_FILTER_NOT_COLLECTED,
-    true
-  )
-
-  C_PetJournal.SetAllPetTypesChecked(
-    true
-  )
-
-  ------------------------------------------------
-  -- Collect stats per source
-  ------------------------------------------------
+  local index = addon.Services.PetJournalFilterData:GetSources()
   local sources = {}
+  if not index then return sources end
+  for sourceID = 1, C_PetJournal.GetNumPetSources() do
+    local maximum, owned = 0, 0
 
-  for sourceID = 1, numSources do
-    ----------------------------------------------
-    -- Enable only this source
-    ----------------------------------------------
-    C_PetJournal.SetAllPetSourcesChecked(
-      false
-    )
-
-    C_PetJournal.SetPetSourceChecked(
-      sourceID,
-      true
-    )
-
-    local seenSpecies = {}
-    local ownedSpecies = {}
-
-    local maximum = 0
-    local owned = 0
-
-    local numPets = C_PetJournal.GetNumPets()
-    numPets = tonumber(numPets) or 0
-
-    ----------------------------------------------
-    -- Scan source
-    ----------------------------------------------
-    for index = 1, numPets do
-      local petGUID,
-      speciesID,
-      isOwned,
-      _customName,
-      _level,
-      _favorite,
-      _isRevoked,
-      _speciesName,
-      _icon,
-      _petType,
-      _companionID,
-      _tooltip,
-      _description,
-      _isWild,
-      _canBattle,
-      _isTradeable,
-      _isUnique,
-      obtainable = C_PetJournal.GetPetInfoByIndex(index)
-
-      if speciesID and obtainable ~= false
-          and not seenSpecies[speciesID] then
-        seenSpecies[speciesID] = true
-
+    for id in pairs(index[sourceID] or {}) do
+      if collectible[id] then
         maximum = maximum + 1
-
-        if isOwned
-            or petJournal.OwnedPetsBySpeciesID[speciesID] then
-          ownedSpecies[speciesID] = true
-        end
+        if journal.OwnedPetsBySpeciesID[id] then owned = owned + 1 end
       end
-    end
-
-    for _ in pairs(ownedSpecies) do
-      owned = owned + 1
-    end
-
-    local missing = math.max(0, maximum - owned)
-    local percentage = 0
-
-    if maximum > 0 then
-      percentage = (owned / maximum) * 100
     end
 
     sources[sourceID] = {
@@ -474,42 +256,9 @@ function PetCollectionStatsService:GetSourceStats()
       name = _G["BATTLE_PET_SOURCE_" .. sourceID] or tostring(sourceID),
       owned = owned,
       maximum = maximum,
-      missing = missing,
-      percentage = percentage,
+      missing = math.max(0, maximum - owned),
+      percentage = maximum > 0 and owned / maximum * 100 or 0,
     }
-  end
-
-  ------------------------------------------------
-  -- Restore Pet Journal state
-  ------------------------------------------------
-  C_PetJournal.SetFilterChecked(
-    LE_PET_JOURNAL_FILTER_COLLECTED,
-    collectedChecked
-  )
-
-  C_PetJournal.SetFilterChecked(
-    LE_PET_JOURNAL_FILTER_NOT_COLLECTED,
-    notCollectedChecked
-  )
-
-  for sourceID, checked in pairs(sourceFilters) do
-    C_PetJournal.SetPetSourceChecked(
-      sourceID,
-      checked
-    )
-  end
-
-  for petType, checked in pairs(typeFilters) do
-    C_PetJournal.SetPetTypeFilter(
-      petType,
-      checked
-    )
-  end
-
-  if searchFilter and searchFilter ~= "" then
-    C_PetJournal.SetSearchFilter(searchFilter)
-  else
-    C_PetJournal.ClearSearchFilter()
   end
 
   return sources

@@ -485,6 +485,10 @@ function UI:Ensure()
   hooksecurefunc(C_PetJournal, 'SetPetLoadOutInfo', function() UI:QueueSlots() end)
   hooksecurefunc(C_PetJournal, 'SetAbility', function() UI:QueueSlots() end)
 
+  PetJournal:HookScript('OnHide', function()
+    addon.Services.PetJournalFilterData:InvalidateRows()
+  end)
+
   PetJournal:HookScript('OnShow',
     function()
       UI:QueueSlots()

@@ -485,6 +485,8 @@ L["POSSIBLE_BREEDS"] = "可能的品种"
 L["NO_DESCRIPTION"] = "无可用描述。"
 L["NOT_COLLECTED"] = "未收集"
 L["COLLECTED_COUNT"] = "已收集 %d/%d"
+L["PET_CARD_TRADEABLE"] = "可交易"
+L["PET_CARD_UNIQUE"] = "唯一"
 
 -- UI/Views
 L["QUEUE"] = "队列"
@@ -493,7 +495,7 @@ L["LESSER_PET_TREAT"] = "次级宠物糕点"
 L["ULTIMATE_STONE"] = "终极战斗训练石"
 L["FLAWLESS_STONE"] = "无瑕战斗训练石"
 L["MARKED_STONE"] = "有标记的无瑕战斗石"
-L["LEVELLING_PET_ALL"] = "加入全部升级宠物"
+L["LEVELLING_PET_ALL"] = "添加升级中的宠物"
 L["QUEUE_IMPORT"] = "导入队列"
 L["QUEUE_EXPORT"] = "导出队列"
 L["CLEAR_QUEUE"] = "清空升级队列"
@@ -580,3 +582,9 @@ L["RELEASE_CONFIRMATION_DESCRIPTION"] = "选择在释放战斗宠物之前是否
 L["RELEASE_CONFIRMATION_WARNING"] = "|cffff4040警告 - 永久宠物丢失！|r 禁用确认可能会永久释放宠物而不会发出进一步警告。此操作无法撤消。"
 L["DEFAULT_BLIZZARD_BEHAVIOUR"] = "默认暴雪行为"
 L["TURN_CONFIRMATION_OFF"] = "关闭确认对话框"
+
+-- Filter recovery commands
+L["SLASH_HELP_RESET_FILTERS"] = "/pm resetfilters - 将暴雪自带的筛选器恢复为与 PetMatch 设置一致。"
+L["SLASH_HELP_HELP"] = "/pm help - 显示可用命令。"
+L["SLASH_FILTERS_RESET"] = "暴雪宠物手册筛选器已检查并恢复。已请求刷新宠物列表。"
+L["SLASH_FILTERS_FAILED"] = "无法恢复暴雪宠物手册筛选器。请重试或重新加载用户界面 (UI)。"
