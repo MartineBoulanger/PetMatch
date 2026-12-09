@@ -2,6 +2,16 @@
 ## Version: 1.26.0
 ## Title: PetMatch
 ## Notes: Advanced pet battle management system.
+## Notes-deDE: Fortgeschrittenes System zur Verwaltung von Haustierkämpfen.
+## Notes-esES: Sistema avanzado de gestión de combates de mascotas.
+## Notes-esMX: Sistema avanzado de gestión de combates de mascotas.
+## Notes-frFR: Système avancé de gestion des combats de mascottes.
+## Notes-itIT: Sistema avanzato di gestione delle battaglie tra animali domestici.
+## Notes-koKR: 고급 펫 전투 관리 시스템.
+## Notes-ptBR: Sistema avançado de gerenciamento de batalhas de pets.
+## Notes-ruRU: Продвинутая система управления битвами питомцев.
+## Notes-zhCN: 宠物对战增强管理工具。
+## Notes-zhTW: 進階寵物對戰管理系統
 ## Author: FwenTheHunter
 ## IconTexture: Interface\AddOns\PetMatch\Media\PetMatch_Logo
 ## X-Category: Pet Battles
