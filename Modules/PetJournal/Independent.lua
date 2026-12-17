@@ -143,6 +143,15 @@ local function menu(owner)
     if owner.petID then
       local guid = owner.petID
 
+      if C_PetJournal.PetNeedsFanfare and C_PetJournal.PetNeedsFanfare(guid) then
+        local open = root:CreateButton(UNWRAP or "Unwrap", function()
+          if not InCombatLockdown() and C_PetJournal.PetNeedsFanfare(guid) and C_PetJournal.ClearFanfare then
+            C_PetJournal.ClearFanfare(guid)
+          end
+        end)
+        open:SetEnabled(not InCombatLockdown() and not C_PetJournal.IsJournalReadOnly())
+      end
+
       root:CreateButton(
         C_PetJournal.GetSummonedPetGUID() == guid and (BATTLE_PET_DISMISS or 'Dismiss') or
         (BATTLE_PET_SUMMON or 'Summon'),
@@ -400,6 +409,40 @@ function UI:Bind(b, item)
   end
 end
 
+-- Keep external selection separate from ordinary row clicks and native indices.
+function UI:RequestReveal(guid, species)
+  if not PetJournal:IsVisible() or (not guid and not species) then
+    return
+  end
+
+  self.RevealGUID, self.RevealSpecies = guid, species
+
+  addon.Services.PetJournalFilterData:InvalidateRows()
+  addon.PetJournalFilterExtension:RequestRefresh()
+end
+
+function UI:MatchesReveal(guid, species)
+  if self.RevealGUID then
+    return guid == self.RevealGUID
+  end
+
+  return self.RevealSpecies ~= nil and species == self.RevealSpecies
+end
+
+function UI:FinishReveal(items)
+  if not self.RevealGUID and not self.RevealSpecies then
+    return
+  end
+
+  for index, item in ipairs(items) do
+    if self:MatchesReveal(item.petID, item.speciesID) then
+      self.RevealGUID, self.RevealSpecies = nil, nil
+      self.ScrollBox:ScrollToElementDataIndex(index, ScrollBoxConstants.AlignBegin)
+      return
+    end
+  end
+end
+
 function UI:Ensure()
   if self.ScrollBox then
     return self.ScrollBox
@@ -495,7 +538,31 @@ function UI:Ensure()
   hooksecurefunc(C_PetJournal, 'SetPetLoadOutInfo', function() UI:QueueSlots() end)
   hooksecurefunc(C_PetJournal, 'SetAbility', function() UI:QueueSlots() end)
 
+  if type(PetJournal_SelectPet) == "function" then
+    hooksecurefunc("PetJournal_SelectPet", function(journal, guid)
+      if journal == PetJournal and type(guid) == "string" then
+        UI:RequestReveal(guid)
+      end
+    end)
+  end
+  if type(PetJournal_SelectSpecies) == "function" then
+    hooksecurefunc("PetJournal_SelectSpecies", function(journal, species)
+      if journal == PetJournal and type(species) == "number" then
+        UI:RequestReveal(nil, species)
+      end
+    end)
+  end
+  if type(C_PetJournal.ClearFanfare) == "function" then
+    hooksecurefunc(C_PetJournal, "ClearFanfare", function()
+      addon.Services.PetJournalFilterData:InvalidateRows()
+      if PetJournal:IsVisible() then
+        addon.PetJournalFilterExtension:RequestRefresh()
+      end
+    end)
+  end
+
   PetJournal:HookScript('OnHide', function()
+    UI.RevealGUID, UI.RevealSpecies = nil, nil
     addon.Services.PetJournalFilterData:InvalidateRows()
   end)
 

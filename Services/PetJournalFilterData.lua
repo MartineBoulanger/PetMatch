@@ -45,7 +45,7 @@ function Data:GetRows()
     end
 
     result[i] = { guid, species, owned, custom, level, favorite, name, icon, family, source, description, battle,
-      tradable, obtainable }
+    tradable, obtainable, guid and C_PetJournal.PetNeedsFanfare and C_PetJournal.PetNeedsFanfare(guid) == true or false }
   end
   if revision ~= startRevision then
     return nil

@@ -47,6 +47,7 @@ local function HaveSameItems(previous, current)
         or oldItem.petType ~= newItem.petType
         or oldItem.isOwned ~= newItem.isOwned
         or oldItem.isFavorite ~= newItem.isFavorite
+        or oldItem.needsFanfare ~= newItem.needsFanfare
         or oldItem.health ~= newItem.health
         or oldItem.power ~= newItem.power
         or oldItem.speed ~= newItem.speed

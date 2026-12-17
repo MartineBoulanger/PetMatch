@@ -1915,6 +1915,9 @@ local function SortItems(items)
 
     function(a, b)
       ------------------------------------------------
+      if a.needsFanfare ~= b.needsFanfare then
+        return a.needsFanfare == true
+      end
       -- Collected pets always before uncollected.
       --
       -- Reverse Sort does NOT change this.
@@ -2945,6 +2948,7 @@ end
 
 function FilterExtension:RefreshFilterBar()
   self:UpdateFilterBar(#ActiveItems)
+  independent:FinishReveal(ActiveItems)
 end
 
 function FilterExtension:UpdatePetTypeFilterDisplay()
@@ -3455,7 +3459,7 @@ end
 
 local function AddPetItem(
     items, index, petID, speciesID,
-    isOwned, level, name, petType, icon, favorite, customName, canBattle
+    isOwned, level, name, petType, icon, favorite, customName, canBattle, needsFanfare
 )
   local rarity = 0
 
@@ -3466,6 +3470,7 @@ local function AddPetItem(
 
   local item = AcquireItem()
 
+  item.needsFanfare = needsFanfare == true
   item.customName = customName
   item.icon = icon
   item.isFavorite = favorite
@@ -3512,6 +3517,7 @@ function FilterExtension:ApplyFilters()
     return
   end
 
+  local independent = addon.PetJournalModules.Independent
   local typeFilter = addon.Services.PetTypeFilter
   local searchText = string.lower(AdvancedSearch.nativeText or "")
 
@@ -3563,10 +3569,12 @@ function FilterExtension:ApplyFilters()
           )
     end
 
-    if matchesSearch and matchesPetMatchFilter then
+    local needsFanfare = row[15] == true
+    if (matchesSearch and matchesPetMatchFilter) or needsFanfare
+        or independent:MatchesReveal(petID, speciesID) then
       AddPetItem(
         items, index, petID, speciesID,
-        isOwned, level, name, petType, _icon, favorite, _customName, canBattle
+        isOwned, level, name, petType, _icon, favorite, _customName, canBattle, needsFanfare
       )
     end
   end
@@ -3588,6 +3596,7 @@ function FilterExtension:ApplyFilters()
       if button.PetMatchItem then addon.PetJournalModules.Independent:Bind(button, button.PetMatchItem) end
     end)
     self:UpdateFilterBar(#ActiveItems)
+    independent:FinishReveal(ActiveItems)
     return
   end
 
@@ -3630,6 +3639,7 @@ function FilterExtension:ApplyFilters()
   -- Update filter bar
   --------------------------------------------------
   self:UpdateFilterBar(#ActiveItems)
+  independent:FinishReveal(ActiveItems)
 end
 
 function FilterExtension:GetSearchText()
