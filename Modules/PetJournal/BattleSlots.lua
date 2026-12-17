@@ -1,6 +1,6 @@
-local _, addon = ...
+local _, addon                   = ...
 
-addon.PetJournalModules = addon.PetJournalModules or {}
+addon.PetJournalModules          = addon.PetJournalModules or {}
 
 local RAID_MARKER_TEXTURE_FORMAT = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_%d"
 local RANDOM_PET_ICON            = "Interface\\Icons\\INV_Misc_Dice_02"
@@ -37,7 +37,7 @@ local function GetBattleSlotBreedLabel(slotIndex)
     slotFrame.icon or slotFrame.Icon or slotFrame,
     "BOTTOM",
     0,
-    -6
+    -4
   )
 
   label:SetJustifyH("CENTER")

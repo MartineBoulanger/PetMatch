@@ -232,6 +232,10 @@ function PetCard:SetPinned(pinned)
   if self.Header and self.Header.SetInteractive then
     self.Header:SetInteractive(self.Pinned)
   end
+
+  if self.Details then
+    self.Details:SetInteractive(self.Pinned)
+  end
 end
 
 function PetCard:IsPinned()

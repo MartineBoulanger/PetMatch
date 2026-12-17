@@ -251,7 +251,7 @@ local function row(parent, name)
   b.subName:SetPoint('TOPLEFT', b.name, 'BOTTOMLEFT')
   b.subName:Hide()
 
-  b.dragButton = CreateFrame('Frame', nil, b)
+  b.dragButton = CreateFrame('Button', nil, b)
   b.dragButton:SetAllPoints(b.icon)
   b.dragButton:EnableMouse(false)
 
@@ -320,6 +320,16 @@ local function row(parent, name)
       end
     end
   end)
+
+  if not name then
+    local iconButton = b.dragButton
+    iconButton:EnableMouse(true)
+    iconButton:RegisterForDrag('LeftButton')
+    iconButton:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
+    iconButton:SetScript('OnDragStart', function() b:GetScript('OnDragStart')(b) end)
+    iconButton:SetScript('OnDragStop', function() b:GetScript('OnDragStop')(b) end)
+    iconButton:SetScript('OnClick', function(_, key) b:GetScript('OnClick')(b, key) end)
+  end
 
   addon.SkinManager:ApplyIndependentJournalVisual(name and "slot" or "row", b.PetMatchVisual)
 

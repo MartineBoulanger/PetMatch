@@ -71,7 +71,7 @@ function Details:Create(parent)
         "ModelScene",
         nil,
         instance.Frame,
-        "NoCameraControlModelSceneMixinTemplate"
+        "ModelSceneMixinTemplate"
       )
 
   instance.Model:SetSize(
@@ -87,7 +87,7 @@ function Details:Create(parent)
     -2
   )
 
-  instance.Model:SetIsFrameBuffer(true)
+  instance.Model:SetIsFrameBuffer(false)
 
   instance.Model:SetFrameLevel(
     instance.Frame:GetFrameLevel()
@@ -102,6 +102,42 @@ function Details:Create(parent)
   )
 
   instance.Model:EnableMouse(false)
+  instance.Model:EnableMouseWheel(false)
+
+  -- Use actor scale for zoom, independent of the scene camera's zoom limits.
+  instance.Model:SetScript("OnMouseWheel", function(scene, delta)
+    if not instance.Interactive or not delta then
+      return
+    end
+
+    local actor = scene:GetActorByTag("pet")
+    if not actor or not actor.SetScale then
+      return
+    end
+
+    -- Read the actual actor scale: scene/model loading can change it.
+    if not actor.GetScale then
+      return
+    end
+
+    local scale = actor:GetScale()
+
+    if type(scale) ~= "number" or scale <= 0 or delta == 0 then
+      return
+    end
+
+    local factor = delta > 0 and 1.10 or (1 / 1.10)
+    local nextScale = scale * factor
+
+    -- Do not snap an actor already outside the limits to a distant value.
+    if delta > 0 then
+      nextScale = math.max(scale, math.min(5, nextScale))
+    else
+      nextScale = math.min(scale, math.max(0.15, nextScale))
+    end
+
+    actor:SetScale(nextScale)
+  end)
 
   instance.Model:Hide()
 
@@ -167,6 +203,12 @@ function Details:Create(parent)
   instance.OwnershipText:SetText("")
 
   return instance
+end
+
+function Details:SetInteractive(enabled)
+  self.Interactive = enabled == true
+  self.Model:EnableMouse(enabled == true)
+  self.Model:EnableMouseWheel(enabled == true)
 end
 
 function Details:CancelModelTimer()
