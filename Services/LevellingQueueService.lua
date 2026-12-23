@@ -99,49 +99,47 @@ function LevellingQueueService:GetCount()
   return #self:GetAll()
 end
 
-function LevellingQueueService:RemoveCompletedPets()
+function LevellingQueueService:RemoveCompletedPets(cache)
   local queue = self:GetAll()
   local changed = false
+  local autoLoad = addon.Settings:Get("levellingQueueAutoLoadNext") == true
+  local completed
 
   for index = #queue, 1, -1 do
     local petGUID = queue[index]
+    local pet = cache and cache[petGUID] or GetPetInfo(petGUID)
+    local level = pet and tonumber(pet.level)
 
-    local pet = GetPetInfo(petGUID)
+    if level and level >= MAX_PET_LEVEL then
+      table.remove(queue, index)
 
-    if pet then
-      local level = tonumber(pet.level)
-
-      if level and level >= MAX_PET_LEVEL then
-        table.remove(queue, index)
-
-        addon.EventBus:Fire(
-          addon.Events.LEVELLING_QUEUE_PET_REMOVED,
-          petGUID,
-          index
-        )
-
-        changed = true
+      if autoLoad then
+        completed = completed or {}
+        completed[petGUID] = true
       end
+
+      addon.EventBus:Fire(
+        addon.Events.LEVELLING_QUEUE_PET_REMOVED,
+        petGUID,
+        index
+      )
+
+      changed = true
     end
   end
 
+  local battleSlot = addon.Services.BattleSlot
   if changed then
+    if completed and battleSlot then
+      battleSlot:QueueCompletedLevellingSlots(completed)
+    end
+
     FireChanged()
+  end
 
-    C_Timer.After(
-      0,
-      function()
-        local battleSlotService =
-            addon.Services and addon.Services.BattleSlot
-
-        if battleSlotService
-            and type(
-              battleSlotService.RefreshLevellingSlots
-            ) == "function" then
-          battleSlotService:RefreshLevellingSlots()
-        end
-      end
-    )
+  -- Also retry a previously deferred replacement after a journal update.
+  if battleSlot then
+    battleSlot:ScheduleLevellingReplacement()
   end
 
   return changed
@@ -811,10 +809,25 @@ function LevellingQueueService:Initialize()
 
   self.Initialized = true
 
+  local function CancelPendingReplacement()
+    local battleSlot = addon.Services.BattleSlot
+
+    if battleSlot then
+      battleSlot.PendingLevellingSlots = nil
+    end
+  end
+
+  addon.EventBus:Register(addon.Events.PROFILE_CHANGED, CancelPendingReplacement)
+  addon.EventBus:Register(addon.Events.SETTINGS_CHANGED, function(key, value)
+    if key == "levellingQueueAutoLoadNext" and value ~= true then
+      CancelPendingReplacement()
+    end
+  end)
+
   addon.EventBus:Register(
     addon.Events.PET_JOURNAL_UPDATED,
     function(cache)
-      self:RemoveCompletedPets()
+      self:RemoveCompletedPets(cache)
       self:HandlePetJournalUpdated(cache)
     end
   )

@@ -30,6 +30,7 @@ local DEFAULT_SETTINGS = {
   petCardTargetEnabled = true,
   petCardBattleSlotsEnabled = true,
   levellingQueueAutoAddMode = "disabled",
+  levellingQueueAutoLoadNext = true,
   summonedPetMode = "keep",
   restorePreviousSummonedPet = false,
   autoOpenNotesOnPvEBattle = false,

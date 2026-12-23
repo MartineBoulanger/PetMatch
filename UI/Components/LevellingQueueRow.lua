@@ -393,15 +393,7 @@ function LevellingQueueRow:SetPet(item)
 
   self.Name:SetText(pet.name or L["UNKNOWN"])
 
-  local _, _, _, _, quality =
-      C_PetJournal.GetPetStats(
-        item.petGUID
-      )
-
-  local r, g, b =
-      GetQualityColor(
-        quality
-      )
+  local r, g, b = GetQualityColor(pet.quality)
 
   self.Name:SetTextColor(
     r,
@@ -523,6 +515,26 @@ function LevellingQueueRow:SetPet(item)
 end
 
 function LevellingQueueRow:Clear()
+  local tooltip = addon.UI.Components.PetTooltip
+  if tooltip then
+    if tooltip.PinnedOwner == self.Frame then
+      tooltip:Unpin()
+    else
+      tooltip:Hide(self.Frame)
+    end
+  end
+
+  self.Frame:Hide()
+  self.Frame:SetAlpha(1)
+  
+  self.Hovered = false
+
+  if self.ItemTargeting then
+    self:SetItemTargeting(false)
+  else
+    UpdateVisualState(self)
+  end
+
   self.Item = nil
   self.PetGUID = nil
   self.Index = nil
@@ -539,8 +551,6 @@ function LevellingQueueRow:Clear()
   self.XPBar:Hide()
   self.Breed:SetText("")
   self.Breed:Hide()
-
-  self.Frame:Hide()
 end
 
 function LevellingQueueRow:SetItemTargeting(enabled)

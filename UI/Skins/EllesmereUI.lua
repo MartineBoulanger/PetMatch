@@ -713,7 +713,47 @@ function EllesmereUISkin:SkinTargetTeamRow(row)
   row.PetMatchEllesmereUITeamCardSkinned = true
 end
 
---toolbar position
+-- toolbar position
+local positionedJournalButtons = setmetatable({}, { __mode = "k" })
+
+local function PositionJournalButton(button)
+  if not button or positionedJournalButtons[button] or InCombatLockdown() then
+    return
+  end
+
+  local points = {}
+
+  for index = 1, button:GetNumPoints() do
+    local point, relativeTo, relativePoint, x, y = button:GetPoint(index)
+
+    if not point then
+      return
+    end
+
+    points[index] = {
+      point = point,
+      relativeTo = relativeTo,
+      relativePoint = relativePoint,
+      x = x or 0,
+      y = (y or 0) - 2,
+    }
+  end
+
+  -- A lazily initialized button may not have anchors yet. Try again on
+  -- a later show rather than marking it as positioned prematurely.
+  if #points == 0 then
+    return
+  end
+
+  button:ClearAllPoints()
+
+  for _, point in ipairs(points) do
+    button:SetPoint(point.point, point.relativeTo, point.relativePoint, point.x, point.y)
+  end
+
+  positionedJournalButtons[button] = true
+end
+
 function EllesmereUISkin:SkinToolbarPosition(toolbar, toolbarType)
   if not toolbar then
     return
@@ -729,33 +769,12 @@ function EllesmereUISkin:SkinToolbarPosition(toolbar, toolbarType)
     toolbar.PetMatchEllesmereUIPositioned = true
 
     toolbar:ClearAllPoints()
+
     toolbar:SetPoint("TOPLEFT", toolbar:GetParent(), "TOPLEFT", -20, 2 + offsetY)
     toolbar:SetPoint("TOPRIGHT", toolbar:GetParent(), "TOPRIGHT", 0, 5 + offsetY)
-  elseif toolbarType == "petJournal" then
-    local offsetY = -2
-
-    local buttons = {
-      PetJournal and PetJournal.SummonRandomPetSpellFrame,
-      PetJournal and PetJournal.HealPetSpellFrame,
-    }
-
-    for _, button in ipairs(buttons) do
-      if button then
-        local point, relativeTo, relativePoint, x, y =
-            button:GetPoint(1)
-
-        if point then
-          button:ClearAllPoints()
-          button:SetPoint(
-            point,
-            relativeTo,
-            relativePoint,
-            x,
-            y + offsetY
-          )
-        end
-      end
-    end
+  elseif toolbarType == "petJournal" and PetJournal then
+    PositionJournalButton(PetJournal.SummonRandomPetSpellFrame)
+    PositionJournalButton(PetJournal.HealPetSpellFrame)
   end
 end
 

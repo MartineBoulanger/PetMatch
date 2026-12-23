@@ -198,6 +198,65 @@ function BattleSlotService:SetSlot(slot, petGUID)
   return true
 end
 
+local function IsLevellingSlot(specialSlot)
+  return type(specialSlot) == "table"
+      and (specialSlot.type == "leveling"
+        or specialSlot.type == "levelingQueue")
+end
+
+function BattleSlotService:ResolveQueuedLevellingPet(specialSlot, usedPetGUIDs, levellingOnly)
+  local queueService = addon.Services.LevellingQueue
+
+  if not queueService then
+    return nil
+  end
+
+  local queue = queueService:GetAll()
+
+  local minimumLevel =
+      tonumber(specialSlot.minimumLevel or specialSlot.level) or 1
+
+  local maximumLevel =
+      tonumber(specialSlot.maximumLevel) or 24
+
+  if levellingOnly then
+    maximumLevel = math.min(maximumLevel, 24)
+  end
+
+  local minimumHealth = tonumber(specialSlot.minimumHealth)
+
+  ------------------------------------------------
+  -- Queue order is priority order.
+  ------------------------------------------------
+  if type(queue) == "table" then
+    for _, petGUID in ipairs(queue) do
+      if not usedPetGUIDs[petGUID] then
+        local pet = addon.Services.PetJournal:GetPet(petGUID)
+
+        if pet and pet.canBattle == true then
+          local level = tonumber(pet.level) or 0
+
+          local correctLevel =
+              level >= minimumLevel and level <= maximumLevel
+
+          local correctHealth = true
+
+          if correctLevel and minimumHealth then
+            local _, maximumHealth = C_PetJournal.GetPetStats(petGUID)
+            correctHealth = (maximumHealth or 0) >= minimumHealth
+          end
+
+          if correctLevel and correctHealth then
+            return petGUID
+          end
+        end
+      end
+    end
+  end
+
+  return nil
+end
+
 function BattleSlotService:ResolveSpecialSlot(specialSlot, slot, usedPetGUIDs)
   if type(specialSlot) ~= "table" then
     return nil, string.format(
@@ -212,8 +271,7 @@ function BattleSlotService:ResolveSpecialSlot(specialSlot, slot, usedPetGUIDs)
   --------------------------------------------------
   -- Ignored / unowned
   --------------------------------------------------
-  if slotType == "ignored"
-      or slotType == "unowned" then
+  if slotType == "ignored" or slotType == "unowned" then
     return nil
   end
 
@@ -227,56 +285,10 @@ function BattleSlotService:ResolveSpecialSlot(specialSlot, slot, usedPetGUIDs)
       return nil, L["INVALID_QUEUE"]
     end
 
-    local queue = queueService:GetAll()
+    local queuedPet = self:ResolveQueuedLevellingPet(specialSlot, usedPetGUIDs)
 
-    local minimumLevel =
-        tonumber(
-          specialSlot.minimumLevel
-          or specialSlot.level
-        )
-        or 1
-
-    local maximumLevel =
-        tonumber(
-          specialSlot.maximumLevel
-        )
-        or 24
-
-    local minimumHealth =
-        tonumber(
-          specialSlot.minimumHealth
-        )
-
-    ------------------------------------------------
-    -- Queue order is priority order.
-    ------------------------------------------------
-    if type(queue) == "table" then
-      for _, petGUID in ipairs(queue) do
-        if not usedPetGUIDs[petGUID] then
-          local pet = addon.Services.PetJournal:GetPet(petGUID)
-
-          if pet and pet.canBattle == true then
-            local level = tonumber(pet.level) or 0
-
-            local correctLevel =
-                level >= minimumLevel
-                and level <= maximumLevel
-
-            local correctHealth = true
-
-            if correctLevel and minimumHealth then
-              local _, maximumHealth =
-                  C_PetJournal.GetPetStats(petGUID)
-
-              correctHealth = (maximumHealth or 0) >= minimumHealth
-            end
-
-            if correctLevel and correctHealth then
-              return petGUID
-            end
-          end
-        end
-      end
+    if queuedPet then
+      return queuedPet
     end
 
     ------------------------------------------------
@@ -408,77 +420,137 @@ function BattleSlotService:ResolveSpecialSlot(specialSlot, slot, usedPetGUIDs)
   return candidate.petGUID
 end
 
-function BattleSlotService:RefreshLevellingSlots()
-  if C_PetBattles.IsInBattle()
-      or InCombatLockdown() then
+-- Only an explicitly loaded team is eligible. A selected team or a
+-- team persisted in the profile after a reload is not proof of a load.
+local function GetAutoLevellingTeam()
+  if addon.Settings:Get("levellingQueueAutoLoadNext") ~= true then
+    return nil
+  end
+
+  local teamService = addon.Services.Team
+  local setup = addon.Services.TeamSetup
+
+  if not teamService or not setup or setup:IsActive() then
+    return nil
+  end
+
+  local team = teamService:GetLoadedTeam()
+  if not team or team ~= teamService:GetActive()
+      or setup:AreSlotsDifferent(team.specialSlots) then
+    return nil
+  end
+
+  return team
+end
+
+function BattleSlotService:QueueCompletedLevellingSlots(completedPets)
+  local team = GetAutoLevellingTeam()
+
+  if not team or self.IsLoadingTeam then
+    return
+  end
+
+  local profile = addon.Profiles:GetCurrentProfile()
+  local pending = self.PendingLevellingSlots
+
+  for slot = 1, 3 do
+    local guid = self:GetSlot(slot)
+    if guid and completedPets[guid] and IsLevellingSlot(team.specialSlots and team.specialSlots[slot]) then
+      if not pending or pending.team ~= team or pending.profile ~= profile
+          or pending.generation ~= self.LoadGeneration then
+        pending = {
+          team = team,
+          profile = profile,
+          generation = self.LoadGeneration,
+          pets = {},
+        }
+
+        self.PendingLevellingSlots = pending
+      end
+      pending.pets[slot] = guid
+    end
+  end
+end
+
+function BattleSlotService:ScheduleLevellingReplacement(delay)
+  if not self.PendingLevellingSlots or self.LevellingReplacementScheduled then
+    return
+  end
+
+  self.LevellingReplacementScheduled = true
+
+  C_Timer.After(delay or 0, function()
+    self.LevellingReplacementScheduled = false
+    self:ReplaceCompletedLevellingSlots()
+  end)
+end
+
+function BattleSlotService:ReplaceCompletedLevellingSlots()
+  local pending = self.PendingLevellingSlots
+
+  if not pending then
     return false
   end
 
+  local team = GetAutoLevellingTeam()
+
+  if team ~= pending.team or pending.profile ~= addon.Profiles:GetCurrentProfile()
+      or pending.generation ~= self.LoadGeneration then
+    self.PendingLevellingSlots = nil
+    return false
+  end
+
+  local monitor = addon.Services.LoadoutMonitor
+
+  if self.IsLoadingTeam or (monitor and monitor:IsSuspended())
+      or C_PetBattles.IsInBattle() or InCombatLockdown()
+      or not C_PetJournal.IsJournalUnlocked() then
+    -- The battle-close, journal-update or combat-end event will retry.
+    return false
+  end
+
+  -- Consume the request once. An empty queue must not cause a random
+  -- level 25 pet to be loaded or a later unrelated replacement.
+  self.PendingLevellingSlots = nil
+
   local usedPetGUIDs = {}
+
+  for slot = 1, 3 do
+    local guid = self:GetSlot(slot)
+
+    if guid then
+      usedPetGUIDs[guid] = true
+    end
+  end
+
   local changed = false
-
   for slot = 1, 3 do
-    local specialSlot = addon.Services.TeamSetup:GetSlot(slot)
+    local completedGUID = pending.pets[slot]
+    local specialSlot = team.specialSlots and team.specialSlots[slot]
 
-    local isLevellingSlot =
-        type(specialSlot) == "table"
-        and (
-          specialSlot.type == "leveling"
-          or specialSlot.type == "levelingQueue"
-        )
+    if completedGUID and IsLevellingSlot(specialSlot) then
+      local current = self:GetSlotLoadout(slot)
 
-    if not isLevellingSlot then
-      local petGUID =
-          self:GetSlot(slot)
+      if current and not current.locked and current.petGUID == completedGUID then
+        local pet = addon.Services.PetJournal:GetPet(completedGUID)
 
-      if petGUID then
-        usedPetGUIDs[petGUID] = true
-      end
-    end
-  end
+        if pet and tonumber(pet.level) == 25 then
+          local replacement = self:ResolveQueuedLevellingPet(specialSlot, usedPetGUIDs, true)
 
-  --------------------------------------------------
-  -- Resolve levelling slots again from the queue.
-  --------------------------------------------------
-  for slot = 1, 3 do
-    local specialSlot = addon.Services.TeamSetup:GetSlot(slot)
+          if replacement then
+            -- Do not reload the team or touch any of its other pets,
+            -- ability choices, summoned pet or saved team data.
+            self:SetSlot(slot, replacement)
 
-    local isLevellingSlot =
-        type(specialSlot) == "table"
-        and (
-          specialSlot.type == "leveling"
-          or specialSlot.type == "levelingQueue"
-        )
-
-    if isLevellingSlot then
-      local petGUID =
-          self:ResolveSpecialSlot(
-            specialSlot,
-            slot,
-            usedPetGUIDs
-          )
-
-      if petGUID then
-        local currentPetGUID =
-            self:GetSlot(slot)
-
-        if currentPetGUID ~= petGUID then
-          C_PetJournal.SetPetLoadOutInfo(
-            slot,
-            petGUID
-          )
-
-          changed = true
+            usedPetGUIDs[replacement] = true
+            changed = true
+          end
         end
-
-        usedPetGUIDs[petGUID] = true
       end
     end
   end
 
-  if changed
-      and type(PetJournal_UpdatePetLoadOut)
-      == "function" then
+  if changed and type(PetJournal_UpdatePetLoadOut) == "function" then
     PetJournal_UpdatePetLoadOut()
   end
 
@@ -493,7 +565,6 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
   --------------------------------------------------
   -- Saved team pet determines the species
   --------------------------------------------------
-
   local savedPet =
       addon.Services.PetJournal:
       GetPet(savedPetGUID)
@@ -510,7 +581,6 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
   -- Prefer the currently loaded pet when it is
   -- already a duplicate of the saved team pet.
   --------------------------------------------------
-
   local currentPetGUID =
       C_PetJournal.GetPetLoadOutInfo(
         slot
@@ -536,7 +606,6 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
   -- The saved pet for this slot is allowed because
   -- it is also present in usedPetGUIDs.
   --------------------------------------------------
-
   local currentIsAvailable =
       currentPetGUID == savedPetGUID
       or not usedPetGUIDs[

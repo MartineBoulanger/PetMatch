@@ -8,22 +8,21 @@ local CONTENT_HEIGHT = 545
 
 local SECTION_SPACING = 0
 local CONTENT_PADDING = 0
+local ACCORDION_CONTENT_PADDING = 8
+local OPTION_CONTENT_WIDTH = CONTENT_WIDTH - ACCORDION_CONTENT_PADDING * 2
+local OPTION_DIVIDER_SPACING = 10
+local OPTION_DIVIDER_HEIGHT = 1
 
-local DUPLICATE_SECTION_HEIGHT = 104
+local TEAMS_SECTION_HEIGHT = 226
 local BREED_SECTION_HEIGHT = 104
 local PET_LIST_SECTION_HEIGHT = 86
-local PET_CARD_SECTION_HEIGHT = 104
-local PET_CARD_VISIBILITY_SECTION_HEIGHT = 146
-local PET_CARD_BACKGROUND_SECTION_HEIGHT = 146
-local LEVELLING_QUEUE_SECTION_HEIGHT = 96
+local TEAM_CARDS_SECTION_HEIGHT = 86
+local PET_CARDS_SECTION_HEIGHT = 386
+local LEVELLING_QUEUE_SECTION_HEIGHT = 174
 local SUMMONED_PET_SECTION_HEIGHT = 104
-local PET_TYPE_FILTER_SECTION_HEIGHT = 104
-local STATUS_BAR_SECTION_HEIGHT = 86
-local TEAM_CARD_SECTION_HEIGHT = 86
+local FILTERS_SECTION_HEIGHT = 186
 local PVE_BATTLE_SECTION_HEIGHT = 86
-local TARGETS_SECTION_HEIGHT = 126
-local CAGE_CONFIRMATION_SECTION_HEIGHT = 146
-local RELEASE_CONFIRMATION_SECTION_HEIGHT = 156
+local PET_CONFIRMATIONS_SECTION_HEIGHT = 286
 
 function OptionsList:Create(parent)
   local frame =
@@ -43,21 +42,16 @@ function OptionsList:Create(parent)
   frame.items = {}
 
   self.ExpandedSections = {
-    duplicateTeams = false,
+    teams = false,
     petBreeds = false,
     petList = false,
     teamCards = false,
-    petCard = false,
-    petCardVisibility = false,
-    petCardBackground = false,
+    petCards = false,
     levellingQueue = false,
     summonedPet = false,
-    petTypeFilters = false,
-    statusBar = false,
+    filters = false,
     petBattles = false,
-    targets = false,
-    cageConfirmation = false,
-    releaseConfirmation = false,
+    petConfirmations = false,
   }
 
   self:RegisterEvents()
@@ -100,7 +94,7 @@ function OptionsList:RegisterEvents()
         self:RefreshPetCardVisibilityMode()
       elseif key == "ui.petCardBackground" then
         self:RefreshPetCardBackgroundMode()
-      elseif key == "levellingQueueAutoAddMode" then
+      elseif key == "levellingQueueAutoAddMode" or key == "levellingQueueAutoLoadNext" then
         self:RefreshLevellingQueueAutoAddMode()
       elseif key == "summonedPetMode" then
         self:RefreshSummonedPetMode()
@@ -150,7 +144,7 @@ function OptionsList:ClearItems()
   self.Frame.items = {}
 
   -- Duplicate Teams Option
-  self.DuplicateAccordion = nil
+  self.TeamsAccordion = nil
   self.SkipButton = nil
   self.ReplaceButton = nil
   self.KeepButton = nil
@@ -172,13 +166,12 @@ function OptionsList:ClearItems()
   self.TeamCardLargeHeightButton = nil
 
   -- Pet Card Option
-  self.PetCardAccordion = nil
+  self.PetCardsAccordion = nil
   self.PetCardHoverButton = nil
   self.PetCardClickButton = nil
   self.PetCardBothButton = nil
 
   -- Pet Card Visibility Option
-  self.PetCardVisibilityAccordion = nil
   self.PetCardPetListCheckbox = nil
   self.PetCardTeamsCheckbox = nil
   self.PetCardLevellingQueueCheckbox = nil
@@ -186,7 +179,6 @@ function OptionsList:ClearItems()
   self.PetCardBattleSlotsCheckbox = nil
 
   -- Pet Card Background Option
-  self.PetCardBackgroundAccordion = nil
   self.PetCardMarbleButton = nil
   self.PetCardPetIconButton = nil
   self.PetCardPetPortraitButton = nil
@@ -197,6 +189,7 @@ function OptionsList:ClearItems()
   self.LevellingQueueAccordion = nil
   self.LevellingQueueAutoAddEnabledButton = nil
   self.LevellingQueueAutoAddDisabledButton = nil
+  self.LevellingQueueAutoLoadNextCheckbox = nil
 
   -- Summoned Pet Option
   self.SummonedPetAccordion = nil
@@ -205,13 +198,12 @@ function OptionsList:ClearItems()
   self.RestorePreviousPetButton = nil
 
   -- Pet Type Filter Option
-  self.PetTypeFilterAccordion = nil
+  self.FiltersAccordion = nil
   self.PetTypeFilterBothButton = nil
   self.PetTypeFilterMenuButton = nil
   self.PetTypeFilterBarButton = nil
 
   -- Status Bar Option
-  self.StatusBarAccordion = nil
   self.StatusBarAllButton = nil
   self.StatusBarFiltersButton = nil
 
@@ -221,19 +213,17 @@ function OptionsList:ClearItems()
   self.AutoOpenPetJournalCheckbox = nil
 
   -- Targets Option
-  self.TargetsAccordion = nil
   self.TargetDisabledModeButton = nil
   self.TargetButtonModeButton = nil
   self.TargetAutoModeButton = nil
   self.TargetConfirmModeButton = nil
 
   -- Cage Confirmation
-  self.CageConfirmationAccordion = nil
+  self.PetConfirmationsAccordion = nil
   self.CageDefaultButton = nil
   self.CageSkipButton = nil
 
   -- Release Confirmation
-  self.ReleaseConfirmationAccordion = nil
   self.ReleaseDefaultButton = nil
   self.ReleaseSkipButton = nil
 end
@@ -241,11 +231,14 @@ end
 function OptionsList:GetSections()
   return {
     {
-      key = "duplicateTeams",
-      title = L["DUPLICATE_TEAMS"],
-      contentHeight = DUPLICATE_SECTION_HEIGHT,
+      key = "teams",
+      title = L["TEAMS"],
+      contentHeight = TEAMS_SECTION_HEIGHT,
       build = function(content)
-        self:BuildDuplicateTeamOptions(content)
+        return self:BuildOptionGroup(content,
+          self.BuildDuplicateTeamOptions,
+          self.BuildTargetOptions
+        )
       end,
     },
     {
@@ -253,7 +246,7 @@ function OptionsList:GetSections()
       title = L["PET_BREEDS"],
       contentHeight = BREED_SECTION_HEIGHT,
       build = function(content)
-        self:BuildBreedOptions(content)
+        return self:BuildBreedOptions(content)
       end,
     },
     {
@@ -261,39 +254,27 @@ function OptionsList:GetSections()
       title = L["PET_LIST"],
       contentHeight = PET_LIST_SECTION_HEIGHT,
       build = function(content)
-        self:BuildPetListOptions(content)
+        return self:BuildPetListOptions(content)
       end,
     },
     {
       key = "teamCards",
       title = L["TEAM_CARDS"],
-      contentHeight = TEAM_CARD_SECTION_HEIGHT,
+      contentHeight = TEAM_CARDS_SECTION_HEIGHT,
       build = function(content)
-        self:BuildTeamCardOptions(content)
+        return self:BuildTeamCardOptions(content)
       end,
     },
     {
-      key = "petCard",
-      title = L["PET_CARD"],
-      contentHeight = PET_CARD_SECTION_HEIGHT,
+      key = "petCards",
+      title = L["PET_CARDS"],
+      contentHeight = PET_CARDS_SECTION_HEIGHT,
       build = function(content)
-        self:BuildPetCardOptions(content)
-      end,
-    },
-    {
-      key = "petCardVisibility",
-      title = L["PET_CARD_VISIBILITY"],
-      contentHeight = PET_CARD_VISIBILITY_SECTION_HEIGHT,
-      build = function(content)
-        self:BuildPetCardVisibilityOptions(content)
-      end,
-    },
-    {
-      key = "petCardBackground",
-      title = L["PET_CARD_BACKGROUND"],
-      contentHeight = PET_CARD_BACKGROUND_SECTION_HEIGHT,
-      build = function(content)
-        self:BuildPetCardBackgroundOptions(content)
+        return self:BuildOptionGroup(content,
+          self.BuildPetCardOptions,
+          self.BuildPetCardVisibilityOptions,
+          self.BuildPetCardBackgroundOptions
+        )
       end,
     },
     {
@@ -301,7 +282,7 @@ function OptionsList:GetSections()
       title = L["LEVELLING_QUEUE"],
       contentHeight = LEVELLING_QUEUE_SECTION_HEIGHT,
       build = function(content)
-        self:BuildLevellingQueueOptions(content)
+        return self:BuildLevellingQueueOptions(content)
       end,
     },
     {
@@ -309,23 +290,18 @@ function OptionsList:GetSections()
       title = L["SUMMONED_PET"],
       contentHeight = SUMMONED_PET_SECTION_HEIGHT,
       build = function(content)
-        self:BuildSummonedPetOptions(content)
+        return self:BuildSummonedPetOptions(content)
       end,
     },
     {
-      key = "petTypeFilters",
-      title = L["PET_TYPE_FILTERS"],
-      contentHeight = PET_TYPE_FILTER_SECTION_HEIGHT,
+      key = "filters",
+      title = L["FILTERS"],
+      contentHeight = FILTERS_SECTION_HEIGHT,
       build = function(content)
-        self:BuildPetTypeFilterOptions(content)
-      end,
-    },
-    {
-      key = "statusBar",
-      title = L["STATUS_BAR"],
-      contentHeight = STATUS_BAR_SECTION_HEIGHT,
-      build = function(content)
-        self:BuildStatusBarOptions(content)
+        return self:BuildOptionGroup(content,
+          self.BuildPetTypeFilterOptions,
+          self.BuildStatusBarOptions
+        )
       end,
     },
     {
@@ -333,31 +309,18 @@ function OptionsList:GetSections()
       title = L["PET_BATTLES"],
       contentHeight = PVE_BATTLE_SECTION_HEIGHT,
       build = function(content)
-        self:BuildPetBattlesOptions(content)
+        return self:BuildPetBattlesOptions(content)
       end,
     },
     {
-      key = "targets",
-      title = L["TARGETS"],
-      contentHeight = TARGETS_SECTION_HEIGHT,
+      key = "petConfirmations",
+      title = L["PET_CONFIRMATIONS"],
+      contentHeight = PET_CONFIRMATIONS_SECTION_HEIGHT,
       build = function(content)
-        self:BuildTargetOptions(content)
-      end,
-    },
-    {
-      key = "cageConfirmation",
-      title = L["CAGE_CONFIRMATION"],
-      contentHeight = CAGE_CONFIRMATION_SECTION_HEIGHT,
-      build = function(content)
-        self:BuildCageConfirmationOptions(content)
-      end,
-    },
-    {
-      key = "releaseConfirmation",
-      title = L["RELEASE_CONFIRMATION"],
-      contentHeight = RELEASE_CONFIRMATION_SECTION_HEIGHT,
-      build = function(content)
-        self:BuildReleaseConfirmationOptions(content)
+        return self:BuildOptionGroup(content,
+          self.BuildCageConfirmationOptions,
+          self.BuildReleaseConfirmationOptions
+        )
       end,
     },
   }
@@ -373,18 +336,15 @@ function OptionsList:CreateSection(section, currentOffset)
       width = CONTENT_WIDTH,
       expanded = expanded,
       contentHeight = section.contentHeight,
-      contentPadding = 8,
+      contentPadding = ACCORDION_CONTENT_PADDING,
       onToggle = function(control, isExpanded)
         self.ExpandedSections[section.key] = isExpanded
 
-        C_Timer.After(
-          0,
-          function()
-            if self.Frame then
-              self:UpdateContentHeight()
-            end
-          end
-        )
+        if isExpanded then
+          self:FitSectionContent(control)
+        end
+
+        self:UpdateContentHeight()
       end,
     }
   )
@@ -413,12 +373,12 @@ function OptionsList:CreateSection(section, currentOffset)
     accordion
   )
 
-  section.build(
-    accordion:GetContentFrame()
-  )
+  local content = accordion:GetContentFrame()
+  accordion.OptionsLast = section.build(content)
+  self:FitSectionContent(accordion)
 
-  if section.key == "duplicateTeams" then
-    self.DuplicateAccordion = accordion
+  if section.key == "teams" then
+    self.TeamsAccordion = accordion
   end
 
   if section.key == "petBreeds" then
@@ -433,16 +393,8 @@ function OptionsList:CreateSection(section, currentOffset)
     self.TeamCardAccordion = accordion
   end
 
-  if section.key == "petCard" then
-    self.PetCardAccordion = accordion
-  end
-
-  if section.key == "petCardVisibility" then
-    self.PetCardVisibilityAccordion = accordion
-  end
-
-  if section.key == "petCardBackground" then
-    self.PetCardBackgroundAccordion = accordion
+  if section.key == "petCards" then
+    self.PetCardsAccordion = accordion
   end
 
   if section.key == "levellingQueue" then
@@ -453,36 +405,142 @@ function OptionsList:CreateSection(section, currentOffset)
     self.SummonedPetAccordion = accordion
   end
 
-  if section.key == "petTypeFilters" then
-    self.PetTypeFilterAccordion = accordion
-  end
-
-  if section.key == "statusBar" then
-    self.StatusBarAccordion = accordion
+  if section.key == "filters" then
+    self.FiltersAccordion = accordion
   end
 
   if section.key == "petBattles" then
     self.PetBattlesAccordion = accordion
   end
 
-  if section.key == "targets" then
-    self.TargetsAccordion = accordion
+  if section.key == "petConfirmations" then
+    self.PetConfirmationsAccordion = accordion
   end
 
-  if section.key == "cageConfirmation" then
-    self.CageConfirmationAccordion = accordion
-  end
-
-  if section.key == "releaseConfirmation" then
-    self.ReleaseConfirmationAccordion = accordion
-  end
-
-  return currentOffset + accordion:GetHeight() + SECTION_SPACING
+  return currentOffset + self:GetSectionLayoutHeight(accordion) + SECTION_SPACING
 end
 
-function OptionsList:CreateRadioButton(
-    parent, label, settingKey, mode, refreshCallback
-)
+-- Use the configured height and expansion state, not the frame's
+-- possibly stale rendered height during its first expansion.
+function OptionsList:GetSectionLayoutHeight(accordion)
+  local height = accordion.HeaderHeight
+  local contentHeight = accordion:GetContentHeight()
+
+  if accordion:IsExpanded() and contentHeight > 0 then
+    height = height + accordion.ContentPadding + contentHeight
+  end
+
+  return height
+end
+
+local function GetOptionHeight(region)
+  local height = region:GetHeight() or 0
+
+  if region.GetStringHeight then
+    height = math.max(height, region:GetStringHeight() or 0)
+  end
+
+  return height
+end
+
+-- Every option is stacked using TOPLEFT -> previous BOTTOMLEFT.
+-- Measure this chain without relying on GetTop/GetBottom while
+-- the content is hidden or its screen coordinates are being updated.
+function OptionsList:FitSectionContent(accordion)
+  local content = accordion:GetContentFrame()
+  local region = accordion.OptionsLast
+  local height = 0
+  local visited = {}
+
+  if not region then
+    return
+  end
+
+  while region ~= content do
+    if visited[region] then
+      return
+    end
+
+    visited[region] = true
+
+    local relativeTo, relativePoint, offsetY
+
+    for index = 1, region:GetNumPoints() do
+      local point, relative, anchor, _, y = region:GetPoint(index)
+
+      if point == "TOPLEFT" then
+        relativeTo, relativePoint, offsetY = relative, anchor, y
+        break
+      end
+    end
+
+    if not relativeTo
+        or (relativeTo == content and relativePoint ~= "TOPLEFT")
+        or (relativeTo ~= content and relativePoint ~= "BOTTOMLEFT") then
+      return
+    end
+
+    local regionHeight = GetOptionHeight(region)
+
+    if regionHeight <= 0 then
+      return
+    end
+
+    height = height + regionHeight - (offsetY or 0)
+    region = relativeTo
+  end
+
+  local requiredHeight = math.ceil(height) + ACCORDION_CONTENT_PADDING
+
+  -- The manually configured section heights are minimums. Only grow
+  -- when a translation or skin actually needs more space.
+  if requiredHeight > accordion:GetContentHeight() then
+    accordion:SetContentHeight(requiredHeight)
+  end
+end
+
+function OptionsList:CreateOptionDescription(parent, text, divider)
+  local description = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+
+  if divider then
+    description:SetPoint("TOPLEFT", divider, "BOTTOMLEFT", 0, -OPTION_DIVIDER_SPACING)
+  else
+    description:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
+  end
+
+  description:SetWidth(OPTION_CONTENT_WIDTH)
+  description:SetJustifyH("LEFT")
+  description:SetJustifyV("TOP")
+  description:SetWordWrap(true)
+  description:SetText(text)
+
+  return description
+end
+
+function OptionsList:CreateOptionDivider(parent, previous)
+  local divider = parent:CreateTexture(nil, "ARTWORK")
+
+  divider:SetHeight(OPTION_DIVIDER_HEIGHT)
+  divider:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, -OPTION_DIVIDER_SPACING)
+  divider:SetWidth(OPTION_CONTENT_WIDTH)
+  divider:SetColorTexture(0.35, 0.35, 0.35, 1)
+
+  return divider
+end
+
+function OptionsList:BuildOptionGroup(parent, ...)
+  local last
+
+  for index = 1, select("#", ...) do
+    local build = select(index, ...)
+    local divider = last and self:CreateOptionDivider(parent, last)
+    last = build(self, parent, divider)
+  end
+
+  return last
+end
+
+function OptionsList:CreateRadioButton(parent, label, settingKey, mode, refreshCallback)
   local button = CreateFrame(
     "CheckButton",
     nil,
@@ -520,9 +578,7 @@ function OptionsList:CreateRadioButton(
   return button
 end
 
-function OptionsList:CreateCheckbox(
-    parent, label, settingKey, refreshCallback
-)
+function OptionsList:CreateCheckbox(parent, label, settingKey, refreshCallback)
   local button =
       CreateFrame(
         "CheckButton",
@@ -573,37 +629,8 @@ function OptionsList:CreateCheckbox(
   return button
 end
 
-function OptionsList:BuildDuplicateTeamOptions(parent)
-  local description =
-      parent:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontHighlightSmall"
-      )
-
-  description:SetPoint(
-    "TOPLEFT",
-    parent,
-    "TOPLEFT",
-    0,
-    0
-  )
-
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
-
-  description:SetJustifyH("LEFT")
-  description:SetJustifyV("TOP")
-  description:SetWordWrap(true)
-
-  description:SetText(
-    L["DUPLICATED_TEAMS_DESCRIPTION"]
-  )
+function OptionsList:BuildDuplicateTeamOptions(parent, divider)
+  local description = self:CreateOptionDescription(parent, L["DUPLICATED_TEAMS_DESCRIPTION"], divider)
 
   self.SkipButton =
       self:CreateRadioButton(
@@ -657,6 +684,7 @@ function OptionsList:BuildDuplicateTeamOptions(parent)
   )
 
   self:RefreshDuplicateMode()
+  return self.KeepButton
 end
 
 function OptionsList:BuildBreedOptions(parent)
@@ -675,13 +703,7 @@ function OptionsList:BuildBreedOptions(parent)
     0
   )
 
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
+  description:SetWidth(OPTION_CONTENT_WIDTH)
 
   description:SetJustifyH("LEFT")
   description:SetJustifyV("TOP")
@@ -743,6 +765,7 @@ function OptionsList:BuildBreedOptions(parent)
   )
 
   self:RefreshBreedMode()
+  return self.HiddenBreedButton
 end
 
 function OptionsList:BuildPetListOptions(parent)
@@ -761,13 +784,7 @@ function OptionsList:BuildPetListOptions(parent)
     0
   )
 
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
+  description:SetWidth(OPTION_CONTENT_WIDTH)
 
   description:SetJustifyH("LEFT")
   description:SetJustifyV("TOP")
@@ -812,6 +829,7 @@ function OptionsList:BuildPetListOptions(parent)
   )
 
   self:RefreshPetListMode()
+  return self.CompactRowsButton
 end
 
 function OptionsList:BuildTeamCardOptions(parent)
@@ -830,13 +848,7 @@ function OptionsList:BuildTeamCardOptions(parent)
     0
   )
 
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
+  description:SetWidth(OPTION_CONTENT_WIDTH)
 
   description:SetJustifyH("LEFT")
   description:SetJustifyV("TOP")
@@ -881,39 +893,11 @@ function OptionsList:BuildTeamCardOptions(parent)
   )
 
   self:RefreshTeamCardHeightMode()
+  return self.TeamCardLargeHeightButton
 end
 
-function OptionsList:BuildPetCardOptions(parent)
-  local description =
-      parent:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontHighlightSmall"
-      )
-
-  description:SetPoint(
-    "TOPLEFT",
-    parent,
-    "TOPLEFT",
-    0,
-    0
-  )
-
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
-
-  description:SetJustifyH("LEFT")
-  description:SetJustifyV("TOP")
-  description:SetWordWrap(true)
-
-  description:SetText(
-    L["PET_CARD_DESCRIPTION"]
-  )
+function OptionsList:BuildPetCardOptions(parent, divider)
+  local description = self:CreateOptionDescription(parent, L["PET_CARD_DESCRIPTION"], divider)
 
   self.PetCardHoverButton =
       self:CreateRadioButton(
@@ -967,39 +951,11 @@ function OptionsList:BuildPetCardOptions(parent)
   )
 
   self:RefreshPetCardMode()
+  return self.PetCardBothButton
 end
 
-function OptionsList:BuildPetCardVisibilityOptions(parent)
-  local description =
-      parent:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontHighlightSmall"
-      )
-
-  description:SetPoint(
-    "TOPLEFT",
-    parent,
-    "TOPLEFT",
-    0,
-    0
-  )
-
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
-
-  description:SetJustifyH("LEFT")
-  description:SetJustifyV("TOP")
-  description:SetWordWrap(true)
-
-  description:SetText(
-    L["PET_CARD_VISIBILITY_DESCRIPTION"]
-  )
+function OptionsList:BuildPetCardVisibilityOptions(parent, divider)
+  local description = self:CreateOptionDescription(parent, L["PET_CARD_VISIBILITY_DESCRIPTION"], divider)
 
   self.PetCardPetListCheckbox =
       self:CreateCheckbox(
@@ -1071,24 +1027,11 @@ function OptionsList:BuildPetCardVisibilityOptions(parent)
   self.PetCardBattleSlotsCheckbox:SetPoint("TOPLEFT", self.PetCardTargetsCheckbox, "BOTTOMLEFT", 0, 4)
 
   self:RefreshPetCardVisibilityMode()
+  return self.PetCardBattleSlotsCheckbox
 end
 
-function OptionsList:BuildPetCardBackgroundOptions(parent)
-  local description = parent:CreateFontString(
-    nil,
-    "OVERLAY",
-    "GameFontHighlightSmall"
-  )
-
-  description:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-  description:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-  description:SetJustifyH("LEFT")
-  description:SetJustifyV("TOP")
-  description:SetWordWrap(true)
-
-  description:SetText(
-    L["PET_CARD_BACKGROUND_DESCRIPTION"]
-  )
+function OptionsList:BuildPetCardBackgroundOptions(parent, divider)
+  local description = self:CreateOptionDescription(parent, L["PET_CARD_BACKGROUND_DESCRIPTION"], divider)
 
   self.PetCardMarbleButton = self:CreateRadioButton(
     parent,
@@ -1171,6 +1114,7 @@ function OptionsList:BuildPetCardBackgroundOptions(parent)
   )
 
   self:RefreshPetCardBackgroundMode()
+  return self.PetCardPetExpansionButton
 end
 
 function OptionsList:BuildLevellingQueueOptions(parent)
@@ -1189,13 +1133,7 @@ function OptionsList:BuildLevellingQueueOptions(parent)
     0
   )
 
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
+  description:SetWidth(OPTION_CONTENT_WIDTH)
 
   description:SetJustifyH("LEFT")
   description:SetJustifyV("TOP")
@@ -1239,7 +1177,19 @@ function OptionsList:BuildLevellingQueueOptions(parent)
     -2
   )
 
+  local divider = self:CreateOptionDivider(parent, self.LevellingQueueAutoAddDisabledButton)
+  local nextDescription = self:CreateOptionDescription(parent, L["QUEUE_AUTO_LOAD_NEXT_DESCRIPTION"], divider)
+
+  self.LevellingQueueAutoLoadNextCheckbox = self:CreateCheckbox(
+    parent,
+    L["QUEUE_AUTO_LOAD_NEXT"],
+    "levellingQueueAutoLoadNext",
+    self.RefreshLevellingQueueAutoAddMode
+  )
+  self.LevellingQueueAutoLoadNextCheckbox:SetPoint("TOPLEFT", nextDescription, "BOTTOMLEFT", 0, -4)
+
   self:RefreshLevellingQueueAutoAddMode()
+  return self.LevellingQueueAutoLoadNextCheckbox
 end
 
 function OptionsList:BuildSummonedPetOptions(parent)
@@ -1258,13 +1208,7 @@ function OptionsList:BuildSummonedPetOptions(parent)
     0
   )
 
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
+  description:SetWidth(OPTION_CONTENT_WIDTH)
 
   description:SetJustifyH("LEFT")
   description:SetJustifyV("TOP")
@@ -1326,39 +1270,11 @@ function OptionsList:BuildSummonedPetOptions(parent)
   )
 
   self:RefreshSummonedPetMode()
+  return self.RestorePreviousPetButton
 end
 
-function OptionsList:BuildPetTypeFilterOptions(parent)
-  local description =
-      parent:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontHighlightSmall"
-      )
-
-  description:SetPoint(
-    "TOPLEFT",
-    parent,
-    "TOPLEFT",
-    0,
-    0
-  )
-
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
-
-  description:SetJustifyH("LEFT")
-  description:SetJustifyV("TOP")
-  description:SetWordWrap(true)
-
-  description:SetText(
-    L["PET_TYPE_DESCRIPTION"]
-  )
+function OptionsList:BuildPetTypeFilterOptions(parent, divider)
+  local description = self:CreateOptionDescription(parent, L["PET_TYPE_DESCRIPTION"], divider)
 
   self.PetTypeFilterBothButton =
       self:CreateRadioButton(
@@ -1412,39 +1328,11 @@ function OptionsList:BuildPetTypeFilterOptions(parent)
   )
 
   self:RefreshPetTypeFilterMode()
+  return self.PetTypeFilterBarButton
 end
 
-function OptionsList:BuildStatusBarOptions(parent)
-  local description =
-      parent:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontHighlightSmall"
-      )
-
-  description:SetPoint(
-    "TOPLEFT",
-    parent,
-    "TOPLEFT",
-    0,
-    0
-  )
-
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
-
-  description:SetJustifyH("LEFT")
-  description:SetJustifyV("TOP")
-  description:SetWordWrap(true)
-
-  description:SetText(
-    L["STATUS_BAR_DESCRIPTION"]
-  )
+function OptionsList:BuildStatusBarOptions(parent, divider)
+  local description = self:CreateOptionDescription(parent, L["STATUS_BAR_DESCRIPTION"], divider)
 
   self.StatusBarAllButton =
       self:CreateRadioButton(
@@ -1481,6 +1369,7 @@ function OptionsList:BuildStatusBarOptions(parent)
   )
 
   self:RefreshStatusBarMode()
+  return self.StatusBarFiltersButton
 end
 
 function OptionsList:BuildPetBattlesOptions(parent)
@@ -1499,13 +1388,7 @@ function OptionsList:BuildPetBattlesOptions(parent)
     0
   )
 
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
+  description:SetWidth(OPTION_CONTENT_WIDTH)
 
   description:SetJustifyH("LEFT")
   description:SetJustifyV("TOP")
@@ -1548,39 +1431,11 @@ function OptionsList:BuildPetBattlesOptions(parent)
   )
 
   self:RefreshPetBattlesMode()
+  return self.AutoOpenPetJournalCheckbox
 end
 
-function OptionsList:BuildTargetOptions(parent)
-  local description =
-      parent:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontHighlightSmall"
-      )
-
-  description:SetPoint(
-    "TOPLEFT",
-    parent,
-    "TOPLEFT",
-    0,
-    0
-  )
-
-  description:SetPoint(
-    "RIGHT",
-    parent,
-    "RIGHT",
-    0,
-    0
-  )
-
-  description:SetJustifyH("LEFT")
-  description:SetJustifyV("TOP")
-  description:SetWordWrap(true)
-
-  description:SetText(
-    L["TARGETS_DESCRIPTION"]
-  )
+function OptionsList:BuildTargetOptions(parent, divider)
+  local description = self:CreateOptionDescription(parent, L["TARGETS_DESCRIPTION"], divider)
 
   self.TargetDisabledModeButton =
       self:CreateRadioButton(
@@ -1651,19 +1506,11 @@ function OptionsList:BuildTargetOptions(parent)
   )
 
   self:RefreshTargetTeamLoadMode()
+  return self.TargetConfirmModeButton
 end
 
-function OptionsList:BuildCageConfirmationOptions(parent)
-  local description = parent:CreateFontString(
-    nil, "OVERLAY", "GameFontHighlightSmall"
-  )
-
-  description:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-  description:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-  description:SetJustifyH("LEFT")
-  description:SetJustifyV("TOP")
-  description:SetWordWrap(true)
-  description:SetText(L["CAGE_CONFIRMATION_DESCRIPTION"])
+function OptionsList:BuildCageConfirmationOptions(parent, divider)
+  local description = self:CreateOptionDescription(parent, L["CAGE_CONFIRMATION_DESCRIPTION"], divider)
 
   self.CageDefaultButton = self:CreateRadioButton(
     parent,
@@ -1696,26 +1543,18 @@ function OptionsList:BuildCageConfirmationOptions(parent)
   warning:SetPoint(
     "TOPLEFT", self.CageSkipButton, "BOTTOMLEFT", 0, -12
   )
-  warning:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+  warning:SetWidth(OPTION_CONTENT_WIDTH)
   warning:SetJustifyH("LEFT")
   warning:SetJustifyV("TOP")
   warning:SetWordWrap(true)
   warning:SetText(L["CAGE_CONFIRMATION_WARNING"])
 
   self:RefreshCageConfirmationMode()
+  return warning
 end
 
-function OptionsList:BuildReleaseConfirmationOptions(parent)
-  local description = parent:CreateFontString(
-    nil, "OVERLAY", "GameFontHighlightSmall"
-  )
-
-  description:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, 0)
-  description:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
-  description:SetJustifyH("LEFT")
-  description:SetJustifyV("TOP")
-  description:SetWordWrap(true)
-  description:SetText(L["RELEASE_CONFIRMATION_DESCRIPTION"])
+function OptionsList:BuildReleaseConfirmationOptions(parent, divider)
+  local description = self:CreateOptionDescription(parent, L["RELEASE_CONFIRMATION_DESCRIPTION"], divider)
 
   self.ReleaseDefaultButton = self:CreateRadioButton(
     parent,
@@ -1748,13 +1587,14 @@ function OptionsList:BuildReleaseConfirmationOptions(parent)
   warning:SetPoint(
     "TOPLEFT", self.ReleaseSkipButton, "BOTTOMLEFT", 0, -12
   )
-  warning:SetPoint("RIGHT", parent, "RIGHT", 0, 0)
+  warning:SetWidth(OPTION_CONTENT_WIDTH)
   warning:SetJustifyH("LEFT")
   warning:SetJustifyV("TOP")
   warning:SetWordWrap(true)
   warning:SetText(L["RELEASE_CONFIRMATION_WARNING"])
 
   self:RefreshReleaseConfirmationMode()
+  return warning
 end
 
 function OptionsList:RefreshDuplicateMode()
@@ -1921,6 +1761,12 @@ function OptionsList:RefreshLevellingQueueAutoAddMode()
   self.LevellingQueueAutoAddDisabledButton:SetChecked(
     mode == "disabled"
   )
+
+  if self.LevellingQueueAutoLoadNextCheckbox then
+    self.LevellingQueueAutoLoadNextCheckbox:SetChecked(
+      addon.Settings:Get("levellingQueueAutoLoadNext") == true
+    )
+  end
 end
 
 function OptionsList:RefreshSummonedPetMode()
@@ -2074,7 +1920,7 @@ function OptionsList:UpdateContentHeight()
 
     currentOffset =
         currentOffset
-        + item:GetHeight()
+        + self:GetSectionLayoutHeight(item)
         + SECTION_SPACING
   end
 

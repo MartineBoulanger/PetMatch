@@ -1,5 +1,5 @@
 ## Interface: 120105,120107
-## Version: 1.26.2
+## Version: 1.26.3
 ## Title: PetMatch
 ## Notes: Advanced pet battle management system.
 ## Notes-deDE: Fortgeschrittenes System zur Verwaltung von Haustierkämpfen.

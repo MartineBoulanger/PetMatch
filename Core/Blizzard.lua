@@ -588,6 +588,7 @@ local petBattleFrame = CreateFrame("Frame")
 petBattleFrame:RegisterEvent("PET_BATTLE_OPENING_START")
 petBattleFrame:RegisterEvent("PET_BATTLE_FINAL_ROUND")
 petBattleFrame:RegisterEvent("PET_BATTLE_CLOSE")
+petBattleFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 petBattleFrame:SetScript(
   "OnEvent",
   function(_, event, ...)
@@ -600,7 +601,11 @@ petBattleFrame:SetScript(
       addon.Services.TeamStatistics:SetBattleResult(...)
     elseif event == "PET_BATTLE_CLOSE" then
       addon.Services.TeamStatistics:EndBattle()
+      addon.Services.BattleSlot:ScheduleLevellingReplacement(0.1)
+
       AutoOpenPetJournalAfterBattle()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+      addon.Services.BattleSlot:ScheduleLevellingReplacement()
     end
   end
 )

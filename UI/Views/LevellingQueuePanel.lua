@@ -594,6 +594,25 @@ function LevellingQueuePanel:Create(parent)
     -4
   )
 
+  -- EllesmereUI lowers the toolbar, so the fixed initial list height
+  -- can extend into the footer. Bound the viewport to the available
+  -- space and leave room for the skinned dropdown.
+  if addon.SkinManager:GetActive() == "ellesmereui" then
+    local bottomInset = 6
+
+    if self.MenuButton then
+      bottomInset = bottomInset + math.max(0, (self.MenuButton:GetHeight() - FOOTER_HEIGHT) / 2)
+    end
+
+    self.List:SetPoint(
+      "BOTTOMLEFT",
+      self.ListBackground,
+      "BOTTOMLEFT",
+      4,
+      bottomInset
+    )
+  end
+
   self.List:EnableMouse(true)
 
   self.List:SetScript("OnReceiveDrag", function()
@@ -837,4 +856,3 @@ function LevellingQueuePanel:RegisterEvents()
 end
 
 addon.UI.Views.LevellingQueuePanel = LevellingQueuePanel
-
