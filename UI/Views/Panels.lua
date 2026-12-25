@@ -134,6 +134,8 @@ function Panels:CreateCloseButton()
     end
   end)
 
+  addon.SkinManager:ApplyCloseButton(closeButton)
+
   self.CloseButton = closeButton
 
   return closeButton

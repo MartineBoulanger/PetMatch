@@ -72,9 +72,44 @@ function LevellingQueueList:Create(parent)
   return frame
 end
 
+function LevellingQueueList:RevealPet(petGUID)
+  if not petGUID or not self.Frame or not self.Frame:IsVisible() or self.DraggedRow then
+    return
+  end
+
+  local scroll = self.Frame.ScrollFrame
+  local height = self.Viewport:GetHeight()
+
+  if height <= 0 then
+    return
+  end
+
+  -- The displayed list can omit queue entries without journal data.
+  for index, guid in ipairs(self.PetGUIDs) do
+    if guid == petGUID then
+      local top = (index - 1) * ROW_PITCH
+      local bottom = top + ROW_HEIGHT
+      local offset = scroll:GetVerticalScroll()
+
+      if top < offset then
+        scroll:SetVerticalScroll(top)
+      elseif bottom > offset + height then
+        scroll:SetVerticalScroll(bottom - height)
+      else
+        return
+      end
+
+      self.Frame.UpdateScrollRange()
+
+      return
+    end
+  end
+end
+
 function LevellingQueueList:ShowDropIndicator(displayIndex, insertAfter)
   local offset = self.Frame.ScrollFrame:GetVerticalScroll()
   local y = offset - (displayIndex - 1) * ROW_PITCH
+
   if insertAfter then
     y = y - ROW_HEIGHT
   end
@@ -87,6 +122,7 @@ end
 
 function LevellingQueueList:GetDropPosition()
   local viewport = self.Viewport
+
   if not viewport or not viewport:IsVisible() then
     return nil, nil
   end
@@ -98,6 +134,7 @@ function LevellingQueueList:GetDropPosition()
 
   local left, right = viewport:GetLeft(), viewport:GetRight()
   local top, bottom = viewport:GetTop(), viewport:GetBottom()
+
   if not left or not right or not top or not bottom
       or x < left or x > right or y > top or y < bottom then
     return nil, nil
@@ -162,6 +199,7 @@ function LevellingQueueList:BeginRowDrag(row)
   if not row then
     return
   end
+
   self.DraggedRow = row
   self.DraggedGUID = row.PetGUID
   self.DraggedProfile = addon.Profiles:GetCurrentProfile()
@@ -222,9 +260,7 @@ local function GetBattleSlotUnderMouse()
         break
       end
 
-      local name =
-          frame.GetName
-          and frame:GetName()
+      local name = frame.GetName and frame:GetName()
 
       if name then
         local slotIndex =
@@ -420,6 +456,7 @@ function LevellingQueueList:Render(force)
     end
 
     local needsPet = not row or force
+
     if not row then
       row = self:AcquireRow()
     end
@@ -466,6 +503,7 @@ function LevellingQueueList:Refresh()
   end
 
   self.Updating = true
+
   local profile = addon.Profiles:GetCurrentProfile()
 
   if self.Profile and self.Profile ~= profile then
@@ -486,6 +524,7 @@ function LevellingQueueList:Refresh()
   for queueIndex, petGUID in ipairs(service:GetAll()) do
     if cachedPets[petGUID] or C_PetJournal.GetPetInfoByPetID(petGUID) then
       local displayIndex = #self.PetGUIDs + 1
+
       self.PetGUIDs[displayIndex] = petGUID
       self.QueueIndices[displayIndex] = queueIndex
     end

@@ -5,8 +5,7 @@ local L = addon.L
 local UnloadTeamButton = {}
 
 function UnloadTeamButton:Unload()
-  local battleSlotService =
-      addon.Services.BattleSlot
+  local battleSlotService = addon.Services.BattleSlot
 
   if not battleSlotService then
     return false
@@ -33,6 +32,8 @@ function UnloadTeamButton:Unload()
   if teamService then
     teamService:ClearActive()
     teamService.LoadedTeam = nil
+
+    addon.UI.Views.TeamList:UpdateLoadedTeam()
   end
 
   --------------------------------------------------

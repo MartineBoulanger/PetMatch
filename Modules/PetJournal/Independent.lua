@@ -145,41 +145,59 @@ local function menu(owner)
 
       if C_PetJournal.PetNeedsFanfare and C_PetJournal.PetNeedsFanfare(guid) then
         local open = root:CreateButton(UNWRAP or "Unwrap", function()
-          if not InCombatLockdown() and C_PetJournal.PetNeedsFanfare(guid) and C_PetJournal.ClearFanfare then
+          if not InCombatLockdown() and C_PetJournal.PetNeedsFanfare(guid)
+              and C_PetJournal.ClearFanfare then
             C_PetJournal.ClearFanfare(guid)
           end
         end)
+
         open:SetEnabled(not InCombatLockdown() and not C_PetJournal.IsJournalReadOnly())
       end
 
       root:CreateButton(
-        C_PetJournal.GetSummonedPetGUID() == guid and (BATTLE_PET_DISMISS or 'Dismiss') or
-        (BATTLE_PET_SUMMON or 'Summon'),
-        function() if not InCombatLockdown() then C_PetJournal.SummonPetByGUID(guid) end end)
+        C_PetJournal.GetSummonedPetGUID() == guid
+        and (BATTLE_PET_DISMISS or 'Dismiss')
+        or (BATTLE_PET_SUMMON or 'Summon'),
+        function()
+          if not InCombatLockdown() then
+            C_PetJournal.SummonPetByGUID(guid)
+          end
+        end)
 
       if not owner.slotIndex then
         local guid = owner.petID
 
-        local rename = root:CreateButton(RENAME or "Rename", function() renamePet(guid) end)
+        local rename = root:CreateButton(RENAME or "Rename", function()
+          renamePet(guid)
+        end)
+
         rename:SetEnabled(canRename(guid) and type(C_PetJournal.SetCustomName) == "function")
 
         if C_PetJournal.SetFavorite then
           local favorite = owner.PetMatchItem and owner.PetMatchItem.isFavorite
 
           root:CreateButton(
-            favorite and (BATTLE_PET_UNFAVORITE or 'Remove Favorite') or (BATTLE_PET_FAVORITE or 'Set Favorite'),
-            function() C_PetJournal.SetFavorite(guid, favorite and 0 or 1) end)
+            favorite and (BATTLE_PET_UNFAVORITE or 'Remove Favorite')
+            or (BATTLE_PET_FAVORITE or 'Set Favorite'),
+            function()
+              C_PetJournal.SetFavorite(guid, favorite and 0 or 1)
+            end)
         end
 
-        local name = owner.PetMatchItem and owner.PetMatchItem.name or owner.name:GetText() or ""
+        local name = owner.PetMatchItem and owner.PetMatchItem.name
+            or owner.name:GetText() or ""
 
         local release = root:CreateButton(BATTLE_PET_RELEASE or "Release Pet",
-          function() confirmPetAction(guid, false, name) end)
+          function()
+            confirmPetAction(guid, false, name)
+          end)
 
         release:SetEnabled(canManagePet(guid, false))
 
         local cage = root:CreateButton(BATTLE_PET_PUT_IN_CAGE or "Put in Cage",
-          function() confirmPetAction(guid, true, name) end)
+          function()
+            confirmPetAction(guid, true, name)
+          end)
 
         cage:SetEnabled(canManagePet(guid, true))
       end
@@ -203,6 +221,45 @@ local function menu(owner)
       addon.ModuleManager.PetList:BuildContextMenu(owner, root)
     end
   end)
+end
+
+local function updateSelection(b)
+  local key = b.petID or b.speciesID
+  addon.UI.Components.PetRow:SetSelected(b.PetMatchVisual, key ~= nil and key == UI.selectedKey)
+end
+
+function UI:SelectRow(item)
+  self.RevealGUID, self.RevealSpecies = nil, nil
+  self.selectedKey = item.petID or item.speciesID
+
+  if self.ScrollBox then
+    self.ScrollBox:ForEachFrame(updateSelection)
+  end
+
+  local queue = addon.UI.Views.LevellingQueueList
+
+  if queue and queue.VisibleRows then
+    for _, row in pairs(queue.VisibleRows) do
+      row:UpdateSelection()
+    end
+  end
+end
+
+function UI:SelectPetByGUID(guid)
+  if PetJournal_SelectPet then
+    self:SelectRow({ petID = guid })
+    PetJournal_SelectPet(PetJournal, guid)
+  elseif PetJournal_ShowPetCard then
+    -- Neither loadout slots nor queue positions are journal indices.
+    for index, entry in ipairs(addon.Services.PetJournalFilterData:GetRows() or {}) do
+      if entry[1] == guid then
+        self:SelectRow({ petID = guid })
+        PetJournal_ShowPetCard(index)
+
+        return
+      end
+    end
+  end
 end
 
 local function row(parent, name)
@@ -319,25 +376,52 @@ local function row(parent, name)
 
   b:SetScript('OnClick', function(self, key)
     if key == 'RightButton' then
-      if self.petID or self.slotIndex then menu(self) end
+      if self.petID or self.slotIndex then
+        menu(self)
+      end
+
+      return
+    end
+
+    if self.slotIndex then
+      if self.petID then
+        UI:SelectPetByGUID(self.petID)
+        addon.UI.Views.LevellingQueueList:RevealPet(self.petID)
+      end
+
       return
     end
 
     if self.petID or self.speciesID then
-      if PetJournal_ShowPetCard then
-        PetJournal_ShowPetCard(self.journalIndex or 1)
+      UI:SelectRow(self)
+
+      addon.UI.Views.LevellingQueueList:RevealPet(self.petID)
+
+      if self.journalIndex and PetJournal_ShowPetCard then
+        PetJournal_ShowPetCard(self.journalIndex)
       end
     end
   end)
 
   if not name then
     local iconButton = b.dragButton
+
     iconButton:EnableMouse(true)
+
     iconButton:RegisterForDrag('LeftButton')
     iconButton:RegisterForClicks('LeftButtonUp', 'RightButtonUp')
-    iconButton:SetScript('OnDragStart', function() b:GetScript('OnDragStart')(b) end)
-    iconButton:SetScript('OnDragStop', function() b:GetScript('OnDragStop')(b) end)
-    iconButton:SetScript('OnClick', function(_, key) b:GetScript('OnClick')(b, key) end)
+
+    iconButton:SetScript('OnDragStart', function()
+      b:GetScript('OnDragStart')(b)
+    end)
+
+    iconButton:SetScript('OnDragStop', function()
+      b:GetScript('OnDragStop')(b)
+    end)
+
+    iconButton:SetScript('OnClick', function(_, key)
+      b:GetScript('OnClick')(b, key)
+    end)
   end
 
   addon.SkinManager:ApplyIndependentJournalVisual(name and "slot" or "row", b.PetMatchVisual)
@@ -355,6 +439,8 @@ function UI:Bind(b, item)
   b.petID = item.petID
   b.speciesID = item.speciesID
   b.journalIndex = item.index
+
+  updateSelection(b)
 
   local compact = addon.Settings:GetUI("compactPetListRows") == true
 
@@ -385,6 +471,7 @@ function UI:Bind(b, item)
     b.PetMatchLevel:SetText(hasLevel and ((addon.L["LEVEL"] or "Level") .. " " .. item.level) or "")
     b.PetMatchLevel:SetShown(not compact and not not hasLevel)
   end
+
   b.icon:SetTexture(item.icon or 134400)
   b.icon:SetDesaturated(not item.isOwned)
 
@@ -429,6 +516,26 @@ function UI:MatchesReveal(guid, species)
   return self.RevealSpecies ~= nil and species == self.RevealSpecies
 end
 
+local function isRowFullyVisible(box, item)
+  local top, bottom = box:GetTop(), box:GetBottom()
+
+  if not top or not bottom then
+    return false
+  end
+
+  -- The scroll box also keeps partially clipped rows bound.
+  local visible = false
+
+  box:ForEachFrame(function(button)
+    if button.PetMatchItem == item then
+      local rowTop, rowBottom = button:GetTop(), button:GetBottom()
+      visible = rowTop and rowBottom and rowTop <= top and rowBottom >= bottom
+    end
+  end)
+
+  return visible
+end
+
 function UI:FinishReveal(items)
   if not self.RevealGUID and not self.RevealSpecies then
     return
@@ -436,8 +543,12 @@ function UI:FinishReveal(items)
 
   for index, item in ipairs(items) do
     if self:MatchesReveal(item.petID, item.speciesID) then
-      self.RevealGUID, self.RevealSpecies = nil, nil
-      self.ScrollBox:ScrollToElementDataIndex(index, ScrollBoxConstants.AlignBegin)
+      self:SelectRow(item)
+
+      if not isRowFullyVisible(self.ScrollBox, item) then
+        self.ScrollBox:ScrollToElementDataIndex(index, ScrollBoxConstants.AlignBegin)
+      end
+
       return
     end
   end
@@ -533,10 +644,17 @@ function UI:Ensure()
     pcall(events.RegisterEvent, events, event)
   end
 
-  events:SetScript('OnEvent', function() UI:QueueSlots() end)
+  events:SetScript('OnEvent', function()
+    UI:QueueSlots()
+  end)
 
-  hooksecurefunc(C_PetJournal, 'SetPetLoadOutInfo', function() UI:QueueSlots() end)
-  hooksecurefunc(C_PetJournal, 'SetAbility', function() UI:QueueSlots() end)
+  hooksecurefunc(C_PetJournal, 'SetPetLoadOutInfo', function()
+    UI:QueueSlots()
+  end)
+
+  hooksecurefunc(C_PetJournal, 'SetAbility', function()
+    UI:QueueSlots()
+  end)
 
   if type(PetJournal_SelectPet) == "function" then
     hooksecurefunc("PetJournal_SelectPet", function(journal, guid)
@@ -545,6 +663,7 @@ function UI:Ensure()
       end
     end)
   end
+
   if type(PetJournal_SelectSpecies) == "function" then
     hooksecurefunc("PetJournal_SelectSpecies", function(journal, species)
       if journal == PetJournal and type(species) == "number" then
@@ -552,9 +671,11 @@ function UI:Ensure()
       end
     end)
   end
+
   if type(C_PetJournal.ClearFanfare) == "function" then
     hooksecurefunc(C_PetJournal, "ClearFanfare", function()
       addon.Services.PetJournalFilterData:InvalidateRows()
+
       if PetJournal:IsVisible() then
         addon.PetJournalFilterExtension:RequestRefresh()
       end

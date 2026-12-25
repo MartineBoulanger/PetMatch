@@ -1,7 +1,7 @@
 local _, addon = ...
 
 addon.Name = "PetMatch"
-addon.Version = "1.26.3"
+addon.Version = "1.27.1"
 
 addon.Modules = {}
 addon.Services = {}

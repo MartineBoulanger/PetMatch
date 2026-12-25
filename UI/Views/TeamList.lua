@@ -63,10 +63,28 @@ function TeamList:Create(parent)
 
   self.ExpandedFolderKey = nil
 
+  local function revealPendingTeam()
+    if self.PendingTeamID then
+      local team = addon.Services.Team:GetLoadedTeam()
+      local id = self.PendingTeamID
+      self.PendingTeamID = nil
+      if team and team.id == id then
+        self:RevealLoadedTeam(team)
+      end
+    end
+  end
+  frame:HookScript("OnShow", revealPendingTeam)
+
   self:RegisterEvents()
   self:Refresh()
 
   frame:Show()
+
+  -- The target can load before the journal creates this list.
+  local loaded = addon.Services.Team:GetLoadedTeam()
+  if loaded then
+    self:RevealLoadedTeam(loaded)
+  end
 
   return frame
 end
@@ -74,6 +92,17 @@ end
 function TeamList:RegisterEvents()
   if not self.SelectionListenerRegistered then
     self.SelectionListenerRegistered = true
+
+    addon.EventBus:Register(addon.Events.TEAM_LOADED, function()
+      self.PendingTeamID = nil
+      self:UpdateLoadedTeam()
+
+      local loaded = addon.Services.Team:GetLoadedTeam()
+
+      if loaded then
+        self:RevealLoadedTeam(loaded)
+      end
+    end)
 
     addon.EventBus:Register(
       addon.Events.TEAM_SELECTED,
@@ -136,8 +165,13 @@ function TeamList:RegisterEvents()
 
     addon.EventBus:Register(
       addon.Events.FOLDER_SELECTED,
-      function()
-        self:Refresh()
+      function(folderKey, revealTeamID)
+        if revealTeamID then
+          self.ExpandedFolderKey = folderKey
+          self:Refresh(folderKey, revealTeamID)
+        else
+          self:Refresh()
+        end
       end
     )
 
@@ -195,7 +229,9 @@ function TeamList:RegisterEvents()
   addon.EventBus:Register(
     addon.Events.SETTINGS_CHANGED,
     function(key)
-      if key ~= "ui.teamCardHeightMode" then
+      if key ~= "ui.teamCardHeightMode"
+          and key ~= "ui.showFolderTabs"
+          and key ~= "ui.hiddenFolderTabs" then
         return
       end
 
@@ -369,13 +405,7 @@ function TeamList:CreateFolderHeader(section, currentOffset)
       --------------------------------------------------
       -- Expand / collapse
       --------------------------------------------------
-      if self.ExpandedFolderKey == folderKey then
-        self.ExpandedFolderKey = nil
-      else
-        self.ExpandedFolderKey = folderKey
-      end
-
-      self:Refresh()
+      self:ToggleFolder(folderKey)
     end
   )
 
@@ -384,7 +414,18 @@ function TeamList:CreateFolderHeader(section, currentOffset)
       + HEADER_SPACING
 end
 
-function TeamList:CreateTeamCards(folderKey, currentOffset)
+function TeamList:ToggleFolder(folderKey, reveal)
+  if self.ExpandedFolderKey == folderKey then
+    self.ExpandedFolderKey = nil
+  else
+    self.ExpandedFolderKey = folderKey
+  end
+
+  self:Refresh(reveal and folderKey or nil)
+end
+
+function TeamList:CreateTeamCards(folderKey, currentOffset, revealTeamID)
+  local cardOffset
   local teams = addon.Services.Team:GetVisibleTeams(folderKey)
 
   if #teams == 0 then
@@ -449,6 +490,11 @@ function TeamList:CreateTeamCards(folderKey, currentOffset)
         )
 
     card.FolderKey = folderKey
+    card.ListOffset = currentOffset
+
+    if team.id == revealTeamID then
+      cardOffset = currentOffset
+    end
 
     card:ClearAllPoints()
 
@@ -476,10 +522,64 @@ function TeamList:CreateTeamCards(folderKey, currentOffset)
         + CARD_SPACING
   end
 
-  return currentOffset
+  return currentOffset, cardOffset
+end
+
+function TeamList:RevealLoadedTeam(team)
+  if not self.Frame or not self.Frame:IsVisible() then
+    self.PendingTeamID = team.id
+    return
+  end
+
+  local folders = addon.Services.Folder
+  local key = team.folderID or folders.UNSORTED
+
+  if self.ExpandedFolderKey ~= key
+      and not (self.ExpandedFolderKey == folders.FAVORITES and team.favorite) then
+    self.ExpandedFolderKey = key
+    self:Refresh()
+  end
+
+  local scroll = self.Frame.ScrollFrame
+
+  for _, card in ipairs(self.Frame.cards) do
+    if card.Team.id == team.id then
+      local top = card.ListOffset
+      local bottom = top + card:GetHeight()
+      local offset = scroll:GetVerticalScroll()
+      local height = scroll:GetHeight()
+
+      if top < offset then
+        scroll:SetVerticalScroll(top)
+      elseif bottom > offset + height then
+        scroll:SetVerticalScroll(bottom - height)
+      else
+        return
+      end
+
+      self.Frame.UpdateScrollRange()
+
+      return
+    end
+  end
+end
+
+function TeamList:UpdateLoadedTeam()
+  if not self.Frame then
+    return
+  end
+
+  local loaded = addon.Services.Team:GetLoadedTeam()
+
+  for _, card in ipairs(self.Frame.cards or {}) do
+    card:SetLoaded(loaded ~= nil and card.Team ~= nil
+      and tostring(card.Team.id) == tostring(loaded.id))
+  end
 end
 
 function TeamList:UpdateCardSelection()
+  self:UpdateLoadedTeam()
+
   local selectedTeamID = addon.Services.Team:GetSelectedID()
 
   for _, card in ipairs(self.Frame.cards or {}) do
@@ -525,9 +625,7 @@ function TeamList:GetFolderDropPosition()
       local top = frame:GetTop()
       local bottom = frame:GetBottom()
 
-      if top
-          and bottom
-          and cursorY <= top
+      if top and bottom and cursorY <= top
           and cursorY >= bottom then
         local middle = (top + bottom) / 2
         local insertAfter = cursorY < middle
@@ -607,7 +705,9 @@ function TeamList:UpdateFolderDrag()
   if not targetIndex then
     self.FolderDropTargetIndex = nil
     self.FolderDropInsertAfter = nil
+
     self.FolderDropIndicator:Hide()
+
     return
   end
 
@@ -701,6 +801,12 @@ function TeamList:BeginTeamDrag(card)
     return
   end
 
+  -- Favorites can be dropped on a folder even though they cannot be reordered.
+  self.Frame:SetScript("OnUpdate", function(_, elapsed)
+    addon.UI.Views.FolderTabs:UpdateTeamDrag(elapsed)
+    self:UpdateTeamDrag()
+  end)
+
   --------------------------------------------------
   -- Favorites is virtual.
   -- Reordering there has no real folder meaning.
@@ -719,13 +825,6 @@ function TeamList:BeginTeamDrag(card)
 
   card:SetAlpha(
     0.45
-  )
-
-  self.Frame:SetScript(
-    "OnUpdate",
-    function()
-      self:UpdateTeamDrag()
-    end
   )
 end
 
@@ -750,7 +849,7 @@ function TeamList:GetVisibleFolderCards(folderKey)
 end
 
 function TeamList:GetTeamDropPosition()
-  if not self.DraggedTeamFolderKey then
+  if not self.DraggedTeamFolderKey or not self.Frame:IsMouseOver() then
     return nil, nil
   end
 
@@ -866,6 +965,8 @@ function TeamList:UpdateTeamDrag()
 end
 
 function TeamList:FinishTeamDrag()
+  addon.UI.Views.FolderTabs.Direction = nil
+
   if self.Frame then
     self.Frame:SetScript(
       "OnUpdate",
@@ -967,9 +1068,7 @@ function TeamList:FinishTeamDrag()
   )
 end
 
-function TeamList:Refresh()
-  addon.UI.Components.DragDrop:ClearFolderTargets()
-
+function TeamList:Refresh(revealKey, revealTeamID)
   if self.Refreshing then
     return
   end
@@ -987,7 +1086,13 @@ function TeamList:Refresh()
   local sections = self:GetFolderSections()
   local currentOffset = CONTENT_PADDING
 
+  local revealOffset
+
   for _, section in ipairs(sections) do
+    if section.folderKey == revealKey then
+      revealOffset = currentOffset
+    end
+
     currentOffset =
         self:CreateFolderHeader(
           section,
@@ -995,11 +1100,16 @@ function TeamList:Refresh()
         )
 
     if self.ExpandedFolderKey == section.folderKey then
-      currentOffset =
-          self:CreateTeamCards(
-            section.folderKey,
-            currentOffset
-          )
+      -- Use the final sorted card position, falling back to the folder header.
+      local cardOffset
+
+      currentOffset, cardOffset = self:CreateTeamCards(
+        section.folderKey,
+        currentOffset,
+        revealTeamID
+      )
+
+      revealOffset = cardOffset or revealOffset
     end
   end
 
@@ -1014,10 +1124,19 @@ function TeamList:Refresh()
     self.Frame:RefreshScrollBar()
   end
 
+  if revealOffset then
+    local scroll = self.Frame.ScrollFrame
+    local range = math.max(0, currentOffset - scroll:GetHeight())
+
+    scroll:SetVerticalScroll(math.min(revealOffset, range))
+
+    self.Frame.UpdateScrollRange()
+  end
+
+  addon.UI.Views.FolderTabs:Refresh(self, sections)
+
   self:UpdateCardSelection()
   self.Refreshing = false
 end
 
 addon.UI.Views.TeamList = TeamList
-
-

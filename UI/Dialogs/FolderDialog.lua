@@ -56,14 +56,16 @@ function FolderDialog:Save()
           self.Folder.id,
           name,
           self.SelectedColor,
-          self.SelectedIcon
+          self.SelectedIcon,
+          self.ShowAsTab:GetChecked() == true
         )
   else
     folder, errorMessage =
         addon.Services.Folder:Create(
           name,
           self.SelectedColor,
-          self.SelectedIcon
+          self.SelectedIcon,
+          self.ShowAsTab:GetChecked() == true
         )
   end
 
@@ -409,6 +411,18 @@ function FolderDialog:CreateContent(dialog)
   )
 
   --------------------------------------------------
+  -- Folder tab
+  --------------------------------------------------
+  self.ShowAsTab = CreateFrame("CheckButton", nil, content, "UICheckButtonTemplate")
+
+  self.ShowAsTab:SetSize(24, 24)
+  self.ShowAsTab:SetPoint("TOPLEFT", self.IconPreviewFrame, "BOTTOMLEFT", -2, -10)
+
+  self.ShowAsTab.text:SetText(L["SHOW_AS_TAB"])
+
+  addon.SkinManager:ApplyCheckButton(self.ShowAsTab)
+
+  --------------------------------------------------
   -- Keyboard
   --------------------------------------------------
   self.NameInput:SetScript(
@@ -496,6 +510,7 @@ function FolderDialog:ShowCreate()
 
   dialog:SetTitle(L["CREATE_FOLDER"])
 
+  self.ShowAsTab:SetChecked(true)
   self.NameInput:SetText(L["NEW_FOLDER"])
 
   dialog:Show()
@@ -524,6 +539,8 @@ function FolderDialog:ShowEdit(folder)
 
   self.SelectedColor = folder.color
   self.SelectedIcon = folder.icon
+
+  self.ShowAsTab:SetChecked(not addon.Settings:GetUI("hiddenFolderTabs")[folder.id])
 
   self:UpdateColorPreview()
   self:UpdateIconPreview()

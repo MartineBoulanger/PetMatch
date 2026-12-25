@@ -45,6 +45,12 @@ function DragDrop:RegisterFolderTarget(frame, folderKey)
     FolderKey = folderKey,
   })
 
+  if frame.PetMatchFolderHooks then
+    return
+  end
+
+  frame.PetMatchFolderHooks = true
+
   frame:HookScript("OnEnter", function(button)
     if self:IsDraggingTeam() then
       button:LockHighlight()
@@ -70,8 +76,7 @@ function DragDrop:GetHoveredFolderTarget()
   for _, target in ipairs(self.FolderTargets) do
     local frame = target.Frame
 
-    if frame
-        and frame:IsShown()
+    if frame and frame:IsVisible()
         and frame:IsMouseOver() then
       return target
     end
@@ -134,7 +139,7 @@ function DragDrop:StopTeam()
     return false
   end
 
-  addon.Services.Folder:Select(folderKey)
+  addon.Services.Folder:Select(folderKey, movedTeam.id)
 
   addon.EventBus:Fire(
     addon.Events.TEAM_SELECTED,

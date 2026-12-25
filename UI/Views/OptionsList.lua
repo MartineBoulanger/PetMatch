@@ -13,6 +13,7 @@ local OPTION_CONTENT_WIDTH = CONTENT_WIDTH - ACCORDION_CONTENT_PADDING * 2
 local OPTION_DIVIDER_SPACING = 10
 local OPTION_DIVIDER_HEIGHT = 1
 
+local FOLDERS_SECTION_HEIGHT = 74
 local TEAMS_SECTION_HEIGHT = 226
 local BREED_SECTION_HEIGHT = 104
 local PET_LIST_SECTION_HEIGHT = 86
@@ -42,6 +43,7 @@ function OptionsList:Create(parent)
   frame.items = {}
 
   self.ExpandedSections = {
+    folders = false,
     teams = false,
     petBreeds = false,
     petList = false,
@@ -76,7 +78,9 @@ function OptionsList:RegisterEvents()
         return
       end
 
-      if key == "duplicateTeamMode" then
+      if key == "ui.showFolderTabs" then
+        self:RefreshFolderTabs()
+      elseif key == "duplicateTeamMode" then
         self:RefreshDuplicateMode()
       elseif key == "ui.petListBreedPosition" then
         self:RefreshBreedMode()
@@ -142,6 +146,10 @@ function OptionsList:ClearItems()
   end
 
   self.Frame.items = {}
+
+  -- Folders Option
+  self.FoldersAccordion = nil
+  self.FolderTabsCheckbox = nil
 
   -- Duplicate Teams Option
   self.TeamsAccordion = nil
@@ -230,6 +238,14 @@ end
 
 function OptionsList:GetSections()
   return {
+    {
+      key = "folders",
+      title = L["FOLDERS"],
+      contentHeight = FOLDERS_SECTION_HEIGHT,
+      build = function(content)
+        return self:BuildFolderTabOptions(content)
+      end,
+    },
     {
       key = "teams",
       title = L["TEAMS"],
@@ -376,6 +392,10 @@ function OptionsList:CreateSection(section, currentOffset)
   local content = accordion:GetContentFrame()
   accordion.OptionsLast = section.build(content)
   self:FitSectionContent(accordion)
+
+  if section.key == "folders" then
+    self.FoldersAccordion = accordion
+  end
 
   if section.key == "teams" then
     self.TeamsAccordion = accordion
@@ -627,6 +647,24 @@ function OptionsList:CreateCheckbox(parent, label, settingKey, refreshCallback)
   addon.SkinManager:ApplyCheckButton(button)
 
   return button
+end
+
+-----------------------------------------------------------------------------
+-- Options build functions
+-----------------------------------------------------------------------------
+
+function OptionsList:BuildFolderTabOptions(parent)
+  local description = self:CreateOptionDescription(parent, L["FOLDER_TABS_DESCRIPTION"])
+
+  self.FolderTabsCheckbox = self:CreateCheckbox(
+    parent, L["SHOW_FOLDER_TABS"], "ui.showFolderTabs", self.RefreshFolderTabs
+  )
+
+  self.FolderTabsCheckbox:SetPoint("TOPLEFT", description, "BOTTOMLEFT", 0, -7)
+
+  self:RefreshFolderTabs()
+
+  return self.FolderTabsCheckbox
 end
 
 function OptionsList:BuildDuplicateTeamOptions(parent, divider)
@@ -1597,6 +1635,16 @@ function OptionsList:BuildReleaseConfirmationOptions(parent, divider)
   return warning
 end
 
+-----------------------------------------------------------------------------
+-- Options refresh functions
+-----------------------------------------------------------------------------
+
+function OptionsList:RefreshFolderTabs()
+  if self.FolderTabsCheckbox then
+    self.FolderTabsCheckbox:SetChecked(addon.Settings:GetUI("showFolderTabs") == true)
+  end
+end
+
 function OptionsList:RefreshDuplicateMode()
   if not self.SkipButton
       or not self.ReplaceButton
@@ -1889,6 +1937,10 @@ function OptionsList:RefreshReleaseConfirmationMode()
   self.ReleaseDefaultButton:SetChecked(mode == "default")
   self.ReleaseSkipButton:SetChecked(mode == "skip")
 end
+
+-----------------------------------------------------------------------------
+-- Panel update and refresh functions
+-----------------------------------------------------------------------------
 
 function OptionsList:UpdateContentHeight()
   if not self.Frame then

@@ -12,13 +12,18 @@ local SLOT_SPACING = 0
 local SLOT_START_X = 2
 
 local function ApplyVisualState(frame)
+  if frame.Loaded and not frame.PetMatchElvUITeamCardSkinned then
+    frame:SetBackdropBorderColor(1, 0.82, 0, 1)
+    return
+  end
+
   --------------------------------------------------
   -- ElvUI skin
   --------------------------------------------------
   if frame.PetMatchElvUITeamCardSkinned then
     frame:SetBackdropColor(0.06, 0.06, 0.06, 0.90)
 
-    if frame.Selected then
+    if frame.Loaded or frame.Selected then
       -- Selected: blue border
       frame:SetBackdropBorderColor(0.15, 0.55, 1, 1)
     elseif frame.Hovered then
@@ -104,10 +109,8 @@ local function GetTargetName(team)
     local data = C_TooltipInfo.GetHyperlink(hyperlink)
 
     if data and data.dataInstanceID
-        and not (
-          issecretvalue
-          and issecretvalue(data.dataInstanceID)
-        ) then
+        and not (issecretvalue
+          and issecretvalue(data.dataInstanceID)) then
       PendingTargetNames[data.dataInstanceID] = npcID
     end
   end
@@ -717,6 +720,16 @@ function TeamCard:Create(parent, team, folderColor)
     end
 
     self:RefreshState()
+  end
+
+  function frame:SetLoaded(loaded)
+    self.Loaded = loaded
+
+    if not self.PetMatchElvUITeamCardSkinned then
+      addon.UI.Components.PetRow:SetSelectionGlow(self, self.Highlight, loaded)
+    end
+
+    ApplyVisualState(self)
   end
 
   function frame:SetSelected(selected)

@@ -98,9 +98,7 @@ local function GetSearchAbilityHighlights(control)
 end
 
 local function UpdatePetMatchLayering()
-  local panels =
-      addon.UI
-      and addon.UI.Views
+  local panels = addon.UI and addon.UI.Views
       and addon.UI.Views.Panels
 
   if panels
@@ -150,7 +148,6 @@ local function AutoOpenPvENotes()
   --------------------------------------------------
   -- Only PvE battles
   --------------------------------------------------
-
   if C_PetBattles.IsPlayerNPC(
         Enum.BattlePetOwner.Enemy) ~= true then
     return
@@ -175,8 +172,7 @@ local function AutoOpenPvENotes()
     return
   end
 
-  if not addon.UI
-      or not addon.UI.Dialogs
+  if not addon.UI or not addon.UI.Dialogs
       or not addon.UI.Dialogs.TeamNotesDialog then
     return
   end
@@ -199,8 +195,7 @@ local function AutoOpenPetJournalAfterBattle()
       -- Ensure Blizzard Collections is loaded
       ----------------------------------------------
       if not C_AddOns.IsAddOnLoaded("Blizzard_Collections") then
-        local loaded =
-            C_AddOns.LoadAddOn("Blizzard_Collections")
+        local loaded = C_AddOns.LoadAddOn("Blizzard_Collections")
 
         if not loaded then
           return
@@ -245,8 +240,7 @@ local function InitializePetCollectionButton()
         return
       end
 
-      local dialog = addon.UI
-          and addon.UI.Dialogs
+      local dialog = addon.UI and addon.UI.Dialogs
           and addon.UI.Dialogs.PetCollectionDialog
 
       if not dialog then
@@ -305,6 +299,42 @@ local function InitializePetCollectionButton()
   )
 end
 
+local function LayoutPetCardXP(card)
+  local xpBar = card.xpBar
+
+  if not xpBar then
+    return
+  end
+
+  xpBar:ClearAllPoints()
+  xpBar:SetPoint("BOTTOM", card, "BOTTOM", 0, 22)
+
+  local quality = card.QualityFrame
+
+  if not quality or xpBar.PetMatchQualityHooked then
+    return
+  end
+
+  local point, relative, relativePoint, x, y = quality:GetPoint(1)
+
+  if not point then
+    return
+  end
+
+  -- Always offset from the original anchor, including after repeated pet swaps.
+  local function UpdateQualityPosition()
+    quality:ClearAllPoints()
+    quality:SetPoint(point, relative, relativePoint, x, y + (xpBar:IsShown() and 5 or 0))
+  end
+
+  xpBar.PetMatchQualityHooked = true
+
+  xpBar:HookScript("OnShow", UpdateQualityPosition)
+  xpBar:HookScript("OnHide", UpdateQualityPosition)
+
+  UpdateQualityPosition()
+end
+
 local function ApplyCompactPetCardLayout()
   if not PetJournalPetCard
       or not PetJournalPetCardInset
@@ -319,6 +349,8 @@ local function ApplyCompactPetCardLayout()
 
   PetJournalPetCardInset:SetHeight(150)
   PetJournalPetCardBG:SetHeight(146)
+
+  LayoutPetCardXP(PetJournalPetCard)
 
   PetJournalPetCardHealthFrame:ClearAllPoints()
   PetJournalPetCardHealthFrame:SetPoint(
@@ -564,8 +596,7 @@ function Blizzard:Initialize()
 end
 
 function Blizzard:IsCollectionsLoaded()
-  if C_AddOns
-      and type(C_AddOns.IsAddOnLoaded)
+  if C_AddOns and type(C_AddOns.IsAddOnLoaded)
       == "function" then
     return C_AddOns.IsAddOnLoaded(
       "Blizzard_Collections"
@@ -592,12 +623,10 @@ petBattleFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
 petBattleFrame:SetScript(
   "OnEvent",
   function(_, event, ...)
-    if event
-        == "PET_BATTLE_OPENING_START" then
+    if event == "PET_BATTLE_OPENING_START" then
       addon.Services.TeamStatistics:StartBattle()
       AutoOpenPvENotes()
-    elseif event
-        == "PET_BATTLE_FINAL_ROUND" then
+    elseif event == "PET_BATTLE_FINAL_ROUND" then
       addon.Services.TeamStatistics:SetBattleResult(...)
     elseif event == "PET_BATTLE_CLOSE" then
       addon.Services.TeamStatistics:EndBattle()

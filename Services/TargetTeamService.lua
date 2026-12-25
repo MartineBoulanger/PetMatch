@@ -366,10 +366,11 @@ end
 -- Resolve current target
 --------------------------------------------------
 function TargetTeamService:ResolveCurrentTarget()
-  local npcID,
-  teams = self:HandleTargetChanged()
+  local npcID, teams = self:HandleTargetChanged()
   local result = self:ResolveTeams(teams)
+
   result.npcID = npcID
+
   return result
 end
 
@@ -439,10 +440,15 @@ function TargetTeamService:HandleResolvedTarget(result)
   local activeTeam = teamService and teamService:GetActive()
   local compareService = addon.Services.TeamCompare
 
-  if activeTeam
-      and activeTeam.id == result.team.id
+  if activeTeam and activeTeam.id == result.team.id
       and compareService
       and not compareService:CompareWithCurrentSlots(result.team) then
+    if mode == "auto" then
+      local loaded = teamService:GetLoadedTeam()
+      if loaded and loaded.id == result.team.id then
+        addon.UI.Views.TeamList:RevealLoadedTeam(loaded)
+      end
+    end
     return
   end
 

@@ -59,6 +59,8 @@ local function UpdateVisualState(instance)
 
   if instance.ItemTargeting then
     frame:SetBackdropBorderColor(1, 0.82, 0, 1)
+  elseif instance.Selected then
+    frame:SetBackdropBorderColor(0.15, 0.55, 1, 1)
   elseif instance.Hovered then
     frame:SetBackdropBorderColor(0.15, 0.55, 1, 0.85)
   else
@@ -76,6 +78,7 @@ function LevellingQueueRow:Create(parent, list)
   instance.List = list
 
   local visual = addon.UI.Components.PetRow:Create(parent)
+
   for key, value in pairs(visual) do instance[key] = value end
   local frame = instance.Frame
 
@@ -97,9 +100,6 @@ function LevellingQueueRow:Create(parent, list)
   --------------------------------------------------
   instance.Frame = frame
 
-  --------------------------------------------------
-  -- Icon
-  --------------------------------------------------
   --------------------------------------------------
   -- Name
   --------------------------------------------------
@@ -285,6 +285,7 @@ function LevellingQueueRow:Create(parent, list)
           "ANCHOR_RIGHT",
           "queue"
         )
+
     addon.UI.Components.PetTooltip:
         SetClickBlocker(
           frame,
@@ -297,17 +298,13 @@ function LevellingQueueRow:Create(parent, list)
   frame:SetScript(
     "OnClick",
     function(_, button)
-      if button == "LeftButton"
-          and instance.PetGUID
-          and SpellIsTargeting() then
-        if HandleSpecialPetClick(
-              instance.PetGUID
-            ) then
-          return
+      if button == "LeftButton" and instance.PetGUID then
+        if SpellIsTargeting() then
+          HandleSpecialPetClick(instance.PetGUID)
+        else
+          addon.PetJournalModules.Independent:SelectPetByGUID(instance.PetGUID)
         end
-      end
-
-      if button == "RightButton" then
+      elseif button == "RightButton" then
         instance:OpenContextMenu()
       end
     end
@@ -376,6 +373,15 @@ function LevellingQueueRow:Create(parent, list)
   return instance
 end
 
+function LevellingQueueRow:UpdateSelection()
+  self.Selected = self.PetGUID ~= nil
+      and self.PetGUID == addon.PetJournalModules.Independent.selectedKey
+
+  addon.UI.Components.PetRow:SetSelected(self, self.Selected)
+
+  UpdateVisualState(self)
+end
+
 function LevellingQueueRow:SetPet(item)
   local pet = item and item.pet
 
@@ -388,6 +394,8 @@ function LevellingQueueRow:SetPet(item)
   self.PetGUID = item.petGUID
   self.Index = item.index
   self.Frame.petGUID = item.petGUID
+
+  self:UpdateSelection()
 
   self.Icon:SetTexture(pet.icon)
 
@@ -516,6 +524,7 @@ end
 
 function LevellingQueueRow:Clear()
   local tooltip = addon.UI.Components.PetTooltip
+
   if tooltip then
     if tooltip.PinnedOwner == self.Frame then
       tooltip:Unpin()
@@ -526,7 +535,7 @@ function LevellingQueueRow:Clear()
 
   self.Frame:Hide()
   self.Frame:SetAlpha(1)
-  
+
   self.Hovered = false
 
   if self.ItemTargeting then
@@ -540,6 +549,8 @@ function LevellingQueueRow:Clear()
   self.Index = nil
 
   self.Frame.petGUID = nil
+
+  self:UpdateSelection()
 
   self.Icon:SetTexture(nil)
   self.Name:SetText("")
@@ -669,7 +680,6 @@ function LevellingQueueRow:OpenContextMenu()
       --------------------------------------------------
       -- Move To Top
       --------------------------------------------------
-
       local moveToTop = root:CreateButton(
         L["MOVE_TO_TOP"],
         function()
@@ -685,7 +695,6 @@ function LevellingQueueRow:OpenContextMenu()
       --------------------------------------------------
       -- Move To Bottom
       --------------------------------------------------
-
       local moveToBottom = root:CreateButton(
         L["MOVE_TO_BOTTOM"],
         function()
@@ -720,8 +729,7 @@ function LevellingQueueRow:StartDrag()
     return
   end
 
-  if not self.PetGUID
-      or not self.List then
+  if not self.PetGUID or not self.List then
     return
   end
 

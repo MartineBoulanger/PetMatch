@@ -148,6 +148,48 @@ function PetRow:Create(parent, name)
   return instance
 end
 
+function PetRow:SetSelected(visual, selected)
+  if visual.PetMatchElvUILevellingSkinned then
+    visual.Selected = selected
+    if visual.UpdateSelectionBorder then
+      visual:UpdateSelectionBorder()
+    end
+
+    return
+  end
+
+  self:SetSelectionGlow(visual.Frame, visual.Highlight, selected)
+end
+
+function PetRow:SetSelectionGlow(visual, highlight, selected)
+  if selected and not visual.SelectionGlow then
+    local glow = visual:CreateTexture(nil, "OVERLAY", nil, 1)
+    glow:SetAllPoints(visual)
+
+    if C_Texture.GetAtlasInfo("PetList-ButtonSelected") then
+      glow:SetAtlas("PetList-ButtonSelected")
+    else
+      glow:SetAtlas("PetList-ButtonHighlight")
+      glow:SetVertexColor(1, 0.82, 0)
+    end
+
+    visual.SelectionGlow = glow
+  end
+
+  if visual.SelectionGlow then
+    visual.SelectionGlow:SetShown(selected)
+  end
+
+  -- Preserve the skin's hover opacity when a row is recycled.
+  if selected and visual.HoverAlpha == nil then
+    visual.HoverAlpha = highlight:GetAlpha()
+    highlight:SetAlpha(0)
+  elseif not selected and visual.HoverAlpha ~= nil then
+    highlight:SetAlpha(visual.HoverAlpha)
+    visual.HoverAlpha = nil
+  end
+end
+
 function PetRow:CreateFlatIconBorder(parent, icon, original)
   original:Hide()
 
@@ -155,7 +197,9 @@ function PetRow:CreateFlatIconBorder(parent, icon, original)
 
   border:SetAllPoints(icon)
   border:SetFrameLevel(parent:GetFrameLevel() + 1)
+
   border:EnableMouse(false)
+
   border:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 1 })
   border:SetBackdropBorderColor(0, 0, 0, 1)
 

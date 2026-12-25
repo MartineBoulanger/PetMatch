@@ -4,10 +4,8 @@ local L = addon.L
 local FolderContextMenu = {}
 
 local function IsVirtualFolder(folderKey)
-  return folderKey
-      == addon.Services.Folder.UNSORTED
-      or folderKey
-      == addon.Services.Folder.FAVORITES
+  return folderKey == addon.Services.Folder.UNSORTED
+      or folderKey == addon.Services.Folder.FAVORITES
 end
 
 function FolderContextMenu:Show(owner, folderKey)
@@ -56,6 +54,21 @@ function FolderContextMenu:Show(owner, folderKey)
       )
 
       rootDescription:CreateDivider()
+
+      if addon.Settings:GetUI("showFolderTabs") then
+        rootDescription:CreateCheckbox(
+          L["SHOW_AS_TAB"],
+          function()
+            return not addon.Settings:GetUI("hiddenFolderTabs")[folderKey]
+          end,
+          function()
+            local hidden = addon.Settings:GetUI("hiddenFolderTabs")
+
+            hidden[folderKey] = not hidden[folderKey] or nil
+            addon.Settings:SetUI("hiddenFolderTabs", hidden)
+          end
+        )
+      end
 
       local editButton =
           rootDescription:CreateButton(

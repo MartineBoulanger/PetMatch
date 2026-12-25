@@ -26,7 +26,13 @@ function FolderService:Get(folderID)
   return self:GetFolders()[folderID]
 end
 
-function FolderService:Create(name, color, icon)
+local function SetTabVisibility(folderID, visible)
+  if visible ~= nil then
+    addon.Settings:GetUI("hiddenFolderTabs")[folderID] = not visible or nil
+  end
+end
+
+function FolderService:Create(name, color, icon, showAsTab)
   name = addon.Utils:Trim(name or "")
 
   if name == "" then
@@ -44,6 +50,8 @@ function FolderService:Create(name, color, icon)
   local folder = addon.Models.Folder:Create(name)
   folder.color = color
   folder.icon = icon
+
+  SetTabVisibility(folder.id, showAsTab)
 
   local highestOrder = 0
 
@@ -98,7 +106,7 @@ function FolderService:Rename(folderID, name)
   return folder
 end
 
-function FolderService:Update(folderID, name, color, icon)
+function FolderService:Update(folderID, name, color, icon, showAsTab)
   local folder = self:Get(folderID)
 
   if not folder then
@@ -123,6 +131,9 @@ function FolderService:Update(folderID, name, color, icon)
   folder.name = name
   folder.color = color
   folder.icon = icon
+
+  SetTabVisibility(folder.id, showAsTab)
+
   folder.modified = time()
 
   addon.EventBus:Fire(
@@ -161,6 +172,8 @@ function FolderService:Delete(folderID, deleteTeams)
 
   folders[folderID] = nil
 
+  addon.Settings:GetUI("hiddenFolderTabs")[folderID] = nil
+
   if self:GetSelectedKey() == folderID then
     addon.Settings:Set("selectedFolderKey", self.UNSORTED)
   end
@@ -173,7 +186,7 @@ function FolderService:Delete(folderID, deleteTeams)
   return true
 end
 
-function FolderService:Select(folderKey)
+function FolderService:Select(folderKey, revealTeamID)
   folderKey = folderKey or self.ALL
 
   local isVirtualFolder =
@@ -190,7 +203,8 @@ function FolderService:Select(folderKey)
 
   addon.EventBus:Fire(
     addon.Events.FOLDER_SELECTED,
-    folderKey
+    folderKey,
+    revealTeamID
   )
 
   return true
