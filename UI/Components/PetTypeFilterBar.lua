@@ -3,7 +3,6 @@ local _, addon = ...
 local L = addon.L
 
 local PetTypeFilterBar = {}
-
 PetTypeFilterBar.__index = PetTypeFilterBar
 
 local BAR_HEIGHT = 56

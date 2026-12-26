@@ -482,6 +482,9 @@ L["PET_CARD_ERROR"] = "寵物卡：SetCloseHandler 需要一個函式或 nil。"
 
 -- UI/PetCard/Sections
 L["POSSIBLE_BREEDS"] = "可能的品種"
+L["PET_VARIANTS"] = "%d 種外觀 · 滑鼠移入查看詳情"
+L["CURRENT_PET_VARIANT"] = "目前寵物"
+L["VIEW_PET_VARIANTS"] = "點擊查看所有外觀的3D模型"
 L["NO_DESCRIPTION"] = "暫無描述。"
 L["NOT_COLLECTED"] = "未收集"
 L["COLLECTED_COUNT"] = "已收集 %d/%d"

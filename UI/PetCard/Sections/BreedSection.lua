@@ -227,14 +227,10 @@ function BreedSection:Create(parent)
 end
 
 function BreedSection:PositionBreedTooltip()
-  local tooltip =
-      GameTooltip
+  local tooltip = GameTooltip
+  local cardFrame = self.CardFrame
 
-  local cardFrame =
-      self.CardFrame
-
-  if not tooltip
-      or not cardFrame then
+  if not tooltip or not cardFrame then
     return
   end
 
@@ -265,46 +261,30 @@ function BreedSection:PositionBreedTooltip()
 end
 
 function BreedSection:ShowBreedTooltip()
-  local pet =
-      self.Pet
+  local pet = self.Pet
 
-  if not pet
-      or not pet.speciesID then
+  if not pet or not pet.speciesID then
     return
   end
 
   local setBreedTooltip = _G.BPBID_SetBreedTooltip
 
-  if type(setBreedTooltip)
-      ~= "function" then
+  if type(setBreedTooltip) ~= "function" then
     return
   end
 
-  local speciesID =
-      tonumber(
-        pet.speciesID
-      )
+  local speciesID = tonumber(pet.speciesID)
 
   if not speciesID then
     return
   end
 
-  local petGUID =
-      pet.petGUID
-      or pet.petID
-      or pet.guid
+  local petGUID = pet.petGUID or pet.petID or pet.guid
+  local quality = tonumber(pet.quality)
 
-  local quality =
-      tonumber(
-        pet.quality
-      )
-
-  if not quality
-      and petGUID then
+  if not quality and petGUID then
     local _, _, _, _, petQuality =
-        C_PetJournal.GetPetStats(
-          petGUID
-        )
+        C_PetJournal.GetPetStats(petGUID)
 
     quality = petQuality
   end
@@ -326,9 +306,22 @@ function BreedSection:ShowBreedTooltip()
     BREED_TOOLTIP_WIDTH
   )
 
-  tooltip:SetText(
-    "BattlePetBreedID"
-  )
+  -- Reserve the header without changing alignment on shared tooltip lines.
+  tooltip:SetText(" ")
+  if not self.TooltipTitle then
+    local title = tooltip:CreateFontString(nil, "OVERLAY", "GameTooltipHeaderText")
+    title:SetPoint("TOP", tooltip, "TOP", 0, -10)
+    title:SetJustifyH("CENTER")
+    title:SetTextColor(1, 0.82, 0)
+    title:SetText("BattlePetBreedID")
+
+    tooltip:HookScript("OnTooltipCleared", function()
+      title:Hide()
+    end)
+
+    self.TooltipTitle = title
+  end
+  self.TooltipTitle:Show()
 
   local currentBreedID = GetCurrentBreedID(pet)
   local currentBreedIDs

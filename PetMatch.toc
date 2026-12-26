@@ -1,5 +1,5 @@
 ## Interface: 120105,120107
-## Version: 1.27.1
+## Version: 1.27.2
 ## Title: PetMatch
 ## Notes: Advanced pet battle management system.
 ## Notes-deDE: Fortgeschrittenes System zur Verwaltung von Haustierkämpfen.
@@ -76,6 +76,7 @@ Services/FolderService.lua
 Services/PetTagService.lua
 Services/ImportExportService.lua
 Services/BreedService.lua
+Services/JetBattlePetsService.lua
 Services/PetTooltipService.lua
 Services/PetNotesService.lua
 Services/PetTypeFilterService.lua
@@ -108,6 +109,9 @@ UI/Base/Button.lua
 UI/Base/Tooltip.lua
 UI/Base/Dialog.lua
 
+UI/Components/PetTooltip.lua
+UI/Components/VariantTooltip.lua
+
 UI/PetCard/Background.lua
 UI/PetCard/Sections/AbilityCell.lua
 UI/PetCard/Sections/AbilityGrid.lua
@@ -116,6 +120,7 @@ UI/PetCard/Sections/Stats.lua
 UI/PetCard/Sections/Details.lua
 UI/PetCard/Sections/Source.lua
 UI/PetCard/Sections/BreedSection.lua
+UI/PetCard/Sections/VariantSection.lua
 UI/PetCard/PetCard.lua
 
 UI/Components/Accordion.lua
@@ -128,7 +133,6 @@ UI/Components/LevellingQueueRow.lua
 UI/Components/ScrollBox.lua
 UI/Components/PetSlot.lua
 UI/Components/TeamCard.lua
-UI/Components/PetTooltip.lua
 UI/Components/PetTypeFilterBar.lua
 UI/Components/ToolbarIconButton.lua
 UI/Components/CollectionProgressBar.lua

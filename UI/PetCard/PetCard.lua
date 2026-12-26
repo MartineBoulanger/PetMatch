@@ -81,6 +81,7 @@ function PetCard:Create(parent)
   instance:CreateDetails()
   instance:CreateAbilityGrid()
   instance:CreateBreedSection()
+  instance:CreateVariantSection()
 
   addon.SkinManager:ApplyPetCard(instance.Frame)
   addon.SkinManager:ApplyCloseButton(instance.CloseButton)
@@ -261,6 +262,10 @@ function PetCard:CreateBreedSection()
   self.BreedSection = addon.UI.PetCard.BreedSection:Create(self.Content)
 end
 
+function PetCard:CreateVariantSection()
+  self.VariantSection = addon.UI.PetCard.VariantSection:Create(self.Content)
+end
+
 local function AddAbilityIDs(target, abilityIDs)
   if type(abilityIDs) ~= "table" then
     return
@@ -356,6 +361,7 @@ function PetCard:SetPet(pet)
   self:SetHighlightedAbilities(nil)
 
   self.BreedSection:SetPet(pet)
+  self.VariantSection:SetPet(pet)
 
   self:Layout()
 
@@ -379,6 +385,7 @@ function PetCard:Layout()
     self.Details,
     self.AbilityGrid,
     self.BreedSection,
+    self.VariantSection,
   }
 
   local offsetY = 0
@@ -504,9 +511,12 @@ function PetCard:SetOwner(owner, anchor)
 
   -- Keep the card above modal dialogs, without changing ordinary hover layering.
   local ownerStrata = owner:GetFrameStrata()
+
   local strata = (ownerStrata == "FULLSCREEN_DIALOG" or ownerStrata == "FULLSCREEN"
-      or ownerStrata == "TOOLTIP") and "TOOLTIP" or "DIALOG"
+    or ownerStrata == "TOOLTIP") and "TOOLTIP" or "DIALOG"
+
   frame:SetFrameStrata(strata)
+
   if self.CloseButton then
     self.CloseButton:SetFrameStrata(strata)
   end

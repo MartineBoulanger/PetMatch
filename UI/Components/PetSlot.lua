@@ -3,7 +3,6 @@ local _, addon = ...
 local L = addon.L
 
 local PetSlot = {}
-
 PetSlot.__index = PetSlot
 
 local ICON_WIDTH = 24
@@ -94,10 +93,12 @@ local function CreatePetIcon(parent, PetSlot)
   instance.RarityBorder = rarityBorder
 
   instance.FamilyBackground = CreateFamilyIconBackground(parent)
+
   local FamilyIcon = instance.FamilyBackground:CreateTexture(
     nil,
     "ARTWORK"
   )
+
   FamilyIcon:SetAllPoints()
 
   instance.Icon = icon

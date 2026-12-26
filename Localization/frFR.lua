@@ -487,6 +487,9 @@ L["PET_CARD_ERROR"] = "PetCard : SetCloseHandler nécessite une fonction ou nil.
 
 -- UI/PetCard/Sections
 L["POSSIBLE_BREEDS"] = "Races possibles"
+L["PET_VARIANTS"] = "%d variantes · Survolez pour en savoir plus"
+L["CURRENT_PET_VARIANT"] = "Mascotte actuelle"
+L["VIEW_PET_VARIANTS"] = "Cliquez pour voir toutes les variantes en 3D"
 L["NO_DESCRIPTION"] = "Aucune description disponible."
 L["NOT_COLLECTED"] = "Non collectionné"
 L["COLLECTED_COUNT"] = "Collecté %d/%d"
@@ -535,7 +538,8 @@ L["TEAM_CARDS_DESCRIPTION"] = "Choisissez la hauteur des cartes d'équipe."
 L["NORMAL_HEIGHT"] = "Hauteur normale"
 L["SHOW_AS_TAB"] = "Afficher comme onglet"
 L["FOLDERS"] = "Dossiers"
-L["FOLDER_TABS_DESCRIPTION"] = "Ouvrez vos dossiers depuis les onglets latéraux. Faites un clic droit sur un dossier pour afficher ou masquer son onglet."
+L["FOLDER_TABS_DESCRIPTION"] =
+"Ouvrez vos dossiers depuis les onglets latéraux. Faites un clic droit sur un dossier pour afficher ou masquer son onglet."
 L["SHOW_FOLDER_TABS"] = "Onglets de dossiers à droite"
 L["LARGE_HEIGHT"] = "Grande hauteur"
 L["PET_CARD_DESCRIPTION"] = "Choisissez comment la fiche de mascotte s'ouvre dans le Journal des mascottes."

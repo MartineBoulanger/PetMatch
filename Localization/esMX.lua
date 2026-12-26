@@ -486,6 +486,9 @@ L["PET_CARD_ERROR"] = "PetCard: SetCloseHandler requiere una función o nil."
 
 -- UI/PetCard/Sections
 L["POSSIBLE_BREEDS"] = "Razas posibles"
+L["PET_VARIANTS"] = "%d variantes · Pasa el cursor"
+L["CURRENT_PET_VARIANT"] = "Mascota actual"
+L["VIEW_PET_VARIANTS"] = "Haz clic para ver todas las variantes en 3D"
 L["NO_DESCRIPTION"] = "No hay descripción disponible."
 L["NOT_COLLECTED"] = "No recolectado"
 L["COLLECTED_COUNT"] = "Recogido %d/%d"
@@ -534,7 +537,8 @@ L["TEAM_CARDS_DESCRIPTION"] = "Elige la altura que se usará para las tarjetas d
 L["NORMAL_HEIGHT"] = "Altura normal"
 L["SHOW_AS_TAB"] = "Mostrar como pestaña"
 L["FOLDERS"] = "Carpetas"
-L["FOLDER_TABS_DESCRIPTION"] = "Abre carpetas desde las pestañas laterales. Haz clic derecho en una carpeta para mostrar u ocultar su pestaña."
+L["FOLDER_TABS_DESCRIPTION"] =
+"Abre carpetas desde las pestañas laterales. Haz clic derecho en una carpeta para mostrar u ocultar su pestaña."
 L["SHOW_FOLDER_TABS"] = "Pestañas de carpetas a la derecha"
 L["LARGE_HEIGHT"] = "Altura grande"
 L["PET_CARD_DESCRIPTION"] = "Elige cómo se abre la Tarjeta de Mascota en el Diario de Mascotas."

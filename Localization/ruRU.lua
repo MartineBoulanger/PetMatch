@@ -484,6 +484,9 @@ L["PET_CARD_ERROR"] = "PetCard: SetCloseHandler требует функцию и
 
 -- UI/PetCard/Sections
 L["POSSIBLE_BREEDS"] = "Возможные породы"
+L["PET_VARIANTS"] = "Вариантов: %d · Наведите курсор"
+L["CURRENT_PET_VARIANT"] = "Текущий питомец"
+L["VIEW_PET_VARIANTS"] = "Нажмите, чтобы увидеть все варианты в 3D"
 L["NO_DESCRIPTION"] = "Описание отсутствует."
 L["NOT_COLLECTED"] = "Не в коллекции"
 L["COLLECTED_COUNT"] = "Собрано %d/%d"
@@ -532,7 +535,8 @@ L["TEAM_CARDS_DESCRIPTION"] = "Выберите высоту карточек к
 L["NORMAL_HEIGHT"] = "Обычная высота"
 L["SHOW_AS_TAB"] = "Показывать как вкладку"
 L["FOLDERS"] = "Папки"
-L["FOLDER_TABS_DESCRIPTION"] = "Открывайте папки с помощью боковых вкладок. Щёлкните правой кнопкой мыши по папке, чтобы показать или скрыть её вкладку."
+L["FOLDER_TABS_DESCRIPTION"] =
+"Открывайте папки с помощью боковых вкладок. Щёлкните правой кнопкой мыши по папке, чтобы показать или скрыть её вкладку."
 L["SHOW_FOLDER_TABS"] = "Вкладки папок справа"
 L["LARGE_HEIGHT"] = "Увеличенная высота"
 L["PET_CARD_DESCRIPTION"] = "Выберите способ открытия карточки питомца в журнале питомцев."

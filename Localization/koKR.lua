@@ -484,6 +484,9 @@ L["PET_CARD_ERROR"] = "PetCard: SetCloseHandler에는 함수 또는 nil 값이 �
 
 -- UI/PetCard/Sections
 L["POSSIBLE_BREEDS"] = "가능한 품종"
+L["PET_VARIANTS"] = "외형 %d종 · 마우스를 올려 확인"
+L["CURRENT_PET_VARIANT"] = "현재 애완동물"
+L["VIEW_PET_VARIANTS"] = "클릭하면 모든 외형을 3D로 볼 수 있습니다"
 L["NO_DESCRIPTION"] = "설명이 없습니다."
 L["NOT_COLLECTED"] = "수집하지 않음"
 L["COLLECTED_COUNT"] = "수집됨 %d/%d"

@@ -484,6 +484,9 @@ L["PET_CARD_ERROR"] = "PetCard: SetCloseHandler benötigt eine Funktion oder nil
 
 -- UI/PetCard/Sections
 L["POSSIBLE_BREEDS"] = "Mögliche Züchtungen"
+L["PET_VARIANTS"] = "%d Varianten · Maus darüberhalten"
+L["CURRENT_PET_VARIANT"] = "Aktuelles Tier"
+L["VIEW_PET_VARIANTS"] = "Klicken, um alle Varianten in 3D zu sehen"
 L["NO_DESCRIPTION"] = "Keine Beschreibung verfügbar."
 L["NOT_COLLECTED"] = "Nicht gesammelt"
 L["COLLECTED_COUNT"] = "Gesammelt %d/%d"

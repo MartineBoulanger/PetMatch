@@ -2,8 +2,6 @@ local _, addon = ...
 
 local PetRow = {}
 
-addon.UI.Components.PetRow = PetRow
-
 function PetRow:Create(parent, name)
   local instance = {}
   local frame = CreateFrame("Button", name, parent, "BackdropTemplate")
@@ -234,3 +232,5 @@ function PetRow:CreateLabels(instance)
   instance.Level:SetJustifyH("LEFT")
   instance.Level:SetTextColor(1, 1, 1, 1)
 end
+
+addon.UI.Components.PetRow = PetRow
