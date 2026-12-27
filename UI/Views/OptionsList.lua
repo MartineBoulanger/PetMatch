@@ -17,7 +17,7 @@ local FOLDERS_SECTION_HEIGHT = 74
 local TEAMS_SECTION_HEIGHT = 226
 local BREED_SECTION_HEIGHT = 104
 local PET_LIST_SECTION_HEIGHT = 86
-local TEAM_CARDS_SECTION_HEIGHT = 86
+local TEAM_CARDS_SECTION_HEIGHT = 246
 local PET_CARDS_SECTION_HEIGHT = 386
 local LEVELLING_QUEUE_SECTION_HEIGHT = 174
 local SUMMONED_PET_SECTION_HEIGHT = 104
@@ -78,6 +78,8 @@ function OptionsList:RegisterEvents()
         return
       end
 
+      local teamCard = addon.UI.Components.TeamCard
+
       if key == "ui.showFolderTabs" then
         self:RefreshFolderTabs()
       elseif key == "duplicateTeamMode" then
@@ -88,6 +90,8 @@ function OptionsList:RegisterEvents()
         self:RefreshPetListMode()
       elseif key == "ui.teamCardHeightMode" then
         self:RefreshTeamCardHeightMode()
+      elseif teamCard:IsIconSetting(key) then
+        self:RefreshTeamCardIcons()
       elseif key == "petCardInteractionMode" then
         self:RefreshPetCardMode()
       elseif key == "petCardPetListEnabled"
@@ -98,7 +102,8 @@ function OptionsList:RegisterEvents()
         self:RefreshPetCardVisibilityMode()
       elseif key == "ui.petCardBackground" then
         self:RefreshPetCardBackgroundMode()
-      elseif key == "levellingQueueAutoAddMode" or key == "levellingQueueAutoLoadNext" then
+      elseif key == "levellingQueueAutoAddMode"
+          or key == "levellingQueueAutoLoadNext" then
         self:RefreshLevellingQueueAutoAddMode()
       elseif key == "summonedPetMode" then
         self:RefreshSummonedPetMode()
@@ -172,6 +177,7 @@ function OptionsList:ClearItems()
   self.TeamCardAccordion = nil
   self.TeamCardNormalHeightButton = nil
   self.TeamCardLargeHeightButton = nil
+  self.TeamIconCheckboxes = nil
 
   -- Pet Card Option
   self.PetCardsAccordion = nil
@@ -931,7 +937,26 @@ function OptionsList:BuildTeamCardOptions(parent)
   )
 
   self:RefreshTeamCardHeightMode()
-  return self.TeamCardLargeHeightButton
+
+  local divider = self:CreateOptionDivider(parent, self.TeamCardLargeHeightButton)
+  local previous = self:CreateOptionDescription(parent, L["TEAM_ICON_DESCRIPTION"], divider)
+
+  self.TeamIconCheckboxes = {}
+  local iconOptions = addon.UI.Components.TeamCard.IconOptions
+
+  for index, option in ipairs(iconOptions) do
+    local checkbox = self:CreateCheckbox(parent, L[option.label], "ui." .. option.key, self.RefreshTeamCardIcons)
+
+    checkbox:SetPoint("TOPLEFT", previous, "BOTTOMLEFT", 0, index == 1 and -5 or 4)
+
+    self.TeamIconCheckboxes[option.key] = checkbox
+
+    previous = checkbox
+  end
+
+  self:RefreshTeamCardIcons()
+
+  return previous
 end
 
 function OptionsList:BuildPetCardOptions(parent, divider)
@@ -1721,6 +1746,16 @@ function OptionsList:RefreshTeamCardHeightMode()
       SetChecked(
         mode == "large"
       )
+end
+
+function OptionsList:RefreshTeamCardIcons()
+  if not self.TeamIconCheckboxes then
+    return
+  end
+
+  for key, checkbox in pairs(self.TeamIconCheckboxes) do
+    checkbox:SetChecked(addon.Settings:GetUI(key))
+  end
 end
 
 function OptionsList:RefreshPetCardMode()

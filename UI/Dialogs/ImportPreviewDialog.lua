@@ -842,8 +842,6 @@ function ImportPreviewDialog:Show(document, options)
 
   dialog:Show()
   dialog:RefreshLayout()
-
-  dialog:GetFrame():Raise()
 end
 
 --------------------------------------------------

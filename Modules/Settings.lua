@@ -13,12 +13,17 @@ local DEFAULT_SETTINGS = {
 
   -- options that changes the UI of the addon and the Pet Journal
   ui = {
-    theme = "dark", -- should become "default", then I can add Elvui and ElsmereUI to this option
+    theme = "dark",
     petCardBackground = "marble",
     compactPetListRows = false,
     showFolderTabs = false,
     hiddenFolderTabs = {},
     teamCardHeightMode = "normal",
+    showMenuIcon = true,
+    showFavoriteIcon = true,
+    showNotesIcon = false,
+    showScriptIcon = false,
+    showStatisticsIcon = false,
     petTypeFilterDisplayMode = "both",
     petListBreedPosition = "right",
   },

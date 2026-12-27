@@ -441,8 +441,6 @@ function TargetTeamSelectDialog:Show(teams, npcID)
 
   dialog:Show()
   dialog:RefreshLayout()
-
-  self.Frame:Raise()
 end
 
 --------------------------------------------------

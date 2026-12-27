@@ -8,6 +8,8 @@ local PANEL_HEIGHT = 606
 local CONTENT_GAP = 5
 local TAB_HEIGHT = 28
 
+local closeButton = addon.UI.Base.CloseButton
+
 function Panels:BringToFront()
   if not self.Frame or InCombatLockdown() then
     return
@@ -16,15 +18,7 @@ function Panels:BringToFront()
   self.Frame:SetFrameStrata("HIGH")
   self.Frame:SetFrameLevel(100)
 
-  if self.CloseButton then
-    self.CloseButton:SetFrameStrata(
-      self.Frame:GetFrameStrata()
-    )
-
-    self.CloseButton:SetFrameLevel(
-      self.Frame:GetFrameLevel() + 1000
-    )
-  end
+  closeButton:Sync(self.CloseButton)
 end
 
 function Panels:SendBehindCenterPanel()
@@ -35,15 +29,7 @@ function Panels:SendBehindCenterPanel()
   self.Frame:SetFrameStrata("LOW")
   self.Frame:SetFrameLevel(1)
 
-  if self.CloseButton then
-    self.CloseButton:SetFrameStrata(
-      self.Frame:GetFrameStrata()
-    )
-
-    self.CloseButton:SetFrameLevel(
-      self.Frame:GetFrameLevel() + 100
-    )
-  end
+  closeButton:Sync(self.CloseButton)
 end
 
 function Panels:HookCenterFrame(centerFrame)
@@ -89,30 +75,7 @@ function Panels:CreateCloseButton()
     return self.CloseButton
   end
 
-  local closeButton = CreateFrame(
-    "Button",
-    "PetMatchCloseButton",
-    self.Frame,
-    "UIPanelCloseButton"
-  )
-
-  closeButton:SetPoint(
-    "TOPRIGHT",
-    self.Frame,
-    "TOPRIGHT",
-    0,
-    0
-  )
-
-  closeButton:SetFrameStrata(
-    self.Frame:GetFrameStrata()
-  )
-
-  closeButton:SetFrameLevel(
-    self.Frame:GetFrameLevel() + 1000
-  )
-
-  closeButton:SetScript("OnClick", function()
+  self.CloseButton = closeButton:Create(self.Frame, function()
     if InCombatLockdown() then
       return
     end
@@ -132,13 +95,9 @@ function Panels:CreateCloseButton()
         PetJournal:Hide()
       end
     end
-  end)
+  end, { name = "PetMatchCloseButton" })
 
-  addon.SkinManager:ApplyCloseButton(closeButton)
-
-  self.CloseButton = closeButton
-
-  return closeButton
+  return self.CloseButton
 end
 
 function Panels:UpdateBlizzardCloseButton()
@@ -874,4 +833,3 @@ function Panels:Refresh()
 end
 
 addon.UI.Views.Panels = Panels
-

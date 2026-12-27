@@ -413,7 +413,7 @@ function PetNotesDialog:CreateContent(dialog)
   -- Keyboard
   --------------------------------------------------
   self.Input:SetScript("OnEscapePressed", function()
-    dialog:Cancel()
+    dialog:HandleEscape()
   end)
 end
 

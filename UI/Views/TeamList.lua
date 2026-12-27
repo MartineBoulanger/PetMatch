@@ -230,6 +230,7 @@ function TeamList:RegisterEvents()
     addon.Events.SETTINGS_CHANGED,
     function(key)
       if key ~= "ui.teamCardHeightMode"
+          and not addon.UI.Components.TeamCard:IsIconSetting(key)
           and key ~= "ui.showFolderTabs"
           and key ~= "ui.hiddenFolderTabs" then
         return

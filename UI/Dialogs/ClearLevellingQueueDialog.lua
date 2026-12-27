@@ -174,8 +174,6 @@ function ClearLevellingQueueDialog:Show()
 
   dialog:Show()
   dialog:RefreshLayout()
-
-  self.Frame:Raise()
 end
 
 --------------------------------------------------

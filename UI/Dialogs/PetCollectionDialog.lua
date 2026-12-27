@@ -1149,8 +1149,6 @@ function PetCollectionDialog:Show()
 
   dialog:Show()
   dialog:RefreshLayout()
-
-  self.Frame:Raise()
 end
 
 --------------------------------------------------

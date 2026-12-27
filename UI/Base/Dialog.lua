@@ -5,10 +5,6 @@ local Dialog = {}
 
 Dialog.__index = Dialog
 
-local dialogStack = {}
-
-local BASE_FRAME_LEVEL = 100
-local FRAME_LEVEL_STEP = 1000
 local DEFAULT_WIDTH = 360
 local DEFAULT_HEIGHT = 100
 local DEFAULT_FOOTER_HEIGHT = 48
@@ -79,35 +75,93 @@ local function NormalizeSpacing(value, defaultValue)
   }
 end
 
-local function UpdateDialogStack()
-  for index, dialog in ipairs(dialogStack) do
-    local frame = dialog.Frame
+-- Top-level windows can share a frame level. Track activation separately.
+local openDialogs = {}
+local escapeHandled = false
 
-    if frame then
-      frame:SetFrameStrata("FULLSCREEN_DIALOG")
-      frame:SetFrameLevel(
-        BASE_FRAME_LEVEL + (index - 1) * FRAME_LEVEL_STEP
-      )
+local function ForgetDialog(dialog)
+  for index, current in ipairs(openDialogs) do
+    if current == dialog then
+      table.remove(openDialogs, index)
+      return
     end
   end
 end
 
-local function RemoveFromDialogStack(dialog)
-  for index = #dialogStack, 1, -1 do
-    if dialogStack[index] == dialog then
-      table.remove(dialogStack, index)
-    end
+local function MarkFront(dialog)
+  if openDialogs[#openDialogs] ~= dialog then
+    ForgetDialog(dialog)
+    table.insert(openDialogs, dialog)
   end
 end
 
-local function BringDialogToFront(dialog)
-  RemoveFromDialogStack(dialog)
+-- A child (edit box, tab, button, etc.) can receive the click instead of the window.
+local mouseListener = CreateFrame("Frame")
+mouseListener:RegisterEvent("GLOBAL_MOUSE_DOWN")
+mouseListener:SetScript("OnEvent", function()
+  if #openDialogs < 2 then
+    return
+  end
 
-  table.insert(dialogStack, dialog)
+  local focus = GetMouseFoci()[1]
+  while focus do
+    for _, dialog in ipairs(openDialogs) do
+      if dialog.Frame == focus then
+        MarkFront(dialog)
+        return
+      end
+    end
+    focus = focus.GetParent and focus:GetParent()
+  end
+end)
 
-  UpdateDialogStack()
+function Dialog:BindEscape(frame)
+  frame:SetPropagateKeyboardInput(true)
 
-  dialog.Frame:Raise()
+  frame:SetScript("OnKeyDown", function(control, key)
+    local escape = key == "ESCAPE"
+    if not InCombatLockdown() then
+      control:SetPropagateKeyboardInput(not escape)
+    end
+    if escape then
+      self:HandleEscape()
+    end
+  end)
+end
+
+function Dialog:HandleEscape()
+  -- A focused edit box and the frame may both receive the same key press.
+  if escapeHandled then
+    return
+  end
+
+  local top
+
+  for index = #openDialogs, 1, -1 do
+    local dialog = openDialogs[index]
+    if dialog.Frame:IsVisible() then
+      top = dialog
+      break
+    end
+  end
+
+  local card = addon.UI.PetCard.Card:GetPinnedCard()
+  -- Cards opened from a dialog use TOOLTIP, ordinary cards sit below dialogs.
+  if card and (not top or card.Frame:GetFrameStrata() == "TOOLTIP") then
+    top = card
+  end
+
+  if not top or (top ~= card and not top.CloseOnEscape) then
+    return
+  end
+
+  escapeHandled = true
+  C_Timer.After(0, function() escapeHandled = false end)
+  if top == card then
+    card:Close()
+  else
+    top:Cancel()
+  end
 end
 
 function Dialog:Create(options)
@@ -144,9 +198,8 @@ function Dialog:Create(options)
     instance:CreateFooter()
   end
 
-  instance:CreateCloseButton(options)
-
   addon.SkinManager:ApplyDialog(instance)
+  instance:CreateCloseButton()
 
   instance.Frame:Hide()
 
@@ -170,7 +223,7 @@ function Dialog:CreateFrame(options)
     options.frameStrata or "FULLSCREEN_DIALOG"
   )
 
-  frame:SetToplevel(false)
+  frame:SetToplevel(true)
 
   frame:SetClampedToScreen(true)
   frame:SetMovable(true)
@@ -221,20 +274,8 @@ function Dialog:CreateFrame(options)
   --------------------------------------------------
   -- Escape
   --------------------------------------------------
-  if self.CloseOnEscape then
-    frame:EnableKeyboard(true)
-
-    frame:SetPropagateKeyboardInput(true)
-
-    frame:SetScript(
-      "OnKeyDown",
-      function(_, key)
-        if key == "ESCAPE" then
-          self:Cancel()
-        end
-      end
-    )
-  end
+  frame:EnableKeyboard(true)
+  Dialog:BindEscape(frame)
 
   self.Frame = frame
 end
@@ -365,38 +406,12 @@ function Dialog:CreateFooter()
   self.FooterButtons = {}
 end
 
-function Dialog:CreateCloseButton(options)
-  if options.showCloseButton == false then
-    return
-  end
-
-  local button =
-      CreateFrame(
-        "Button",
-        nil,
-        self.Frame,
-        "UIPanelCloseButton"
-      )
-
-  button:SetPoint(
-    "TOPRIGHT",
-    self.Frame,
-    "TOPRIGHT",
-    0,
-    0
-  )
-
-  button:SetScript(
-    "OnClick",
-
-    function()
+function Dialog:CreateCloseButton()
+  if self.ShowCloseButton then
+    self.CloseButton = addon.UI.Base.CloseButton:Create(self.Frame, function()
       self:Cancel()
-    end
-  )
-
-  addon.SkinManager:ApplyCloseButton(button)
-
-  self.CloseButton = button
+    end)
+  end
 end
 
 function Dialog:GetContentHeight()
@@ -745,19 +760,22 @@ function Dialog:SetSize(width, height)
 end
 
 function Dialog:Show()
+  MarkFront(self)
+
   self.Frame:Show()
 
-  BringDialogToFront(self)
+  -- Let WoW raise the entire frame hierarchy, including footer and input controls.
+  self.Frame:Raise()
+
+  addon.UI.Base.CloseButton:Sync(self.CloseButton)
 
   self:RefreshLayout()
 end
 
 function Dialog:Hide()
-  RemoveFromDialogStack(self)
+  ForgetDialog(self)
 
   self.Frame:Hide()
-
-  UpdateDialogStack()
 
   if self.OnClose then
     self.OnClose(self)

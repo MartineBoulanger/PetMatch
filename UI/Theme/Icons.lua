@@ -1,9 +1,9 @@
 local _, addon = ...
 
 addon.UI.Theme.Icons = {
+  Menu = "...",
   Favorite = "Interface\\COMMON\\FavoritesIcon",
-  Folder = "Interface\\Buttons\\UI-PlusButton-Up",
-  Delete = "Interface\\Buttons\\UI-GroupLoot-Pass-Up",
-  Edit = "Interface\\Buttons\\UI-GuildButton-PublicNote-Up",
-  Move = "Interface\\Buttons\\UI-SpellbookIcon-NextPage-Up",
+  Notes = "Interface\\Icons\\INV_Misc_NoteFolded2a",
+  Script = "Interface\\Icons\\INV_Scroll_03",
+  Statistics = "Interface\\Icons\\INV_Misc_ScrollUnrolled04",
 }

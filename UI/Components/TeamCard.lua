@@ -3,6 +3,14 @@ local _, addon = ...
 local L = addon.L
 
 local TeamCard = {}
+TeamCard.IconOptions = {
+  { key = "showMenuIcon",       label = "SHOW_MENU_ICON",       button = "MenuButton" },
+  { key = "showFavoriteIcon",   label = "SHOW_FAVORITE_ICON",   button = "FavoriteButton" },
+  { key = "showNotesIcon",      label = "SHOW_NOTES_ICON",      button = "NotesButton",     field = "notes" },
+  { key = "showScriptIcon",     label = "SHOW_SCRIPT_ICON",     button = "ScriptButton",    field = "script" },
+  { key = "showStatisticsIcon", label = "SHOW_STATISTICS_ICON", button = "StatisticsButton" },
+}
+
 local PendingTargetNames = {}
 
 local CARD_WIDTH = 230
@@ -356,178 +364,122 @@ function TeamCard:Create(parent, team, folderColor)
   frame.Target:SetText("")
   frame.Target:Hide()
 
-  frame.MenuButton =
-      CreateFrame(
-        "Button",
-        nil,
-        frame
-      )
+  local menu = addon.UI.Actions.TeamContextMenu
 
-  frame.MenuButton:SetSize(18, 18)
+  local function CreateActionButton(texture, label, action)
+    local button = CreateFrame("Button", nil, frame)
+    button:SetSize(16, 22)
 
-  frame.MenuButton:SetPoint(
-    "RIGHT",
-    frame,
-    "RIGHT",
-    -3,
-    3
-  )
+    if texture then
+      button.Icon = button:CreateTexture(nil, "ARTWORK")
+      button.Icon:SetSize(15, 15)
+      button.Icon:SetPoint("CENTER")
+      button.Icon:SetTexture(texture)
+    end
 
-  frame.MenuButton.Text =
-      frame.MenuButton:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontNormalLarge"
-      )
-
-  frame.MenuButton.Text:SetPoint(
-    "CENTER",
-    0,
-    2
-  )
-
-  frame.MenuButton.Text:SetText("...")
-
-  frame.MenuButton:SetScript(
-    "OnClick",
-    function(button)
-      if not frame.Team then
-        return
+    button:SetScript("OnClick", function(owner)
+      if frame.Team then
+        GameTooltip:Hide()
+        action(frame.Team, owner)
       end
+    end)
 
-      addon.UI.Actions.TeamContextMenu:Show(
-        button,
-        frame.Team
-      )
-    end
-  )
+    button:SetScript("OnEnter", function(owner)
+      if frame.Team then
+        GameTooltip:SetOwner(owner, "ANCHOR_RIGHT")
+        GameTooltip:SetText(label(frame.Team))
+        GameTooltip:Show()
+      end
+    end)
 
-  frame.MenuButton:SetScript(
-    "OnEnter",
-    function(button)
-      GameTooltip:SetOwner(
-        button,
-        "ANCHOR_RIGHT"
-      )
-
-      GameTooltip:SetText("Team Menu")
-      GameTooltip:Show()
-    end
-  )
-
-  frame.MenuButton:SetScript(
-    "OnLeave",
-    function()
+    button:SetScript("OnLeave", function()
       GameTooltip:Hide()
-    end
-  )
+    end)
 
-  frame.FavoriteButton =
-      CreateFrame(
-        "Button",
-        nil,
-        frame
-      )
+    return button
+  end
 
-  frame.FavoriteButton:SetSize(
-    24,
-    24
-  )
-
-  frame.FavoriteButton:SetPoint(
-    "LEFT",
-    frame.MenuButton,
-    "LEFT",
-    -20,
-    -6
-  )
-
-  frame.FavoriteButton.Icon =
-      frame.FavoriteButton:CreateTexture(
-        nil,
-        "ARTWORK"
-      )
-
-  frame.FavoriteButton.Icon:SetSize(
-    30,
-    30
-  )
-
-  frame.FavoriteButton.Icon:SetPoint(
-    "CENTER"
-  )
-
-  frame.FavoriteButton.Icon:SetTexture(
-    addon.UI.Theme.Icons.Favorite
-  )
-
-  frame.FavoriteButton.Text =
-      frame.FavoriteButton:CreateFontString(
-        nil,
-        "OVERLAY",
-        "GameFontNormalLarge"
-      )
-
-  frame.FavoriteButton.Text:SetPoint(
-    "CENTER"
-  )
-
-  frame.FavoriteButton:SetScript(
-    "OnClick",
+  frame.MenuButton = CreateActionButton(nil,
     function()
-      local team = frame.Team
+      return L["TEAM_MENU"]
+    end,
+    function(team, owner)
+      menu:Show(owner, team)
+    end)
 
-      if not team then
-        return
-      end
+  frame.MenuButton.Text = frame.MenuButton:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+  frame.MenuButton.Text:SetPoint("CENTER", 0, 5)
+  frame.MenuButton.Text:SetText(addon.UI.Theme.Icons.Menu)
 
-      local updatedTeam, errorMessage =
-          addon.Services.Team:ToggleFavorite(
-            team.id
-          )
+  frame.FavoriteButton = CreateActionButton(addon.UI.Theme.Icons.Favorite,
+    function(team)
+      return menu:FavoriteLabel(team)
+    end,
+    function(team)
+      menu:ToggleFavorite(team)
+    end)
 
-      if not updatedTeam then
-        addon.Logger:Warn(
-          errorMessage
-          or L["UNABLE_FAVORITE_UPDATE"]
-        )
+  frame.FavoriteButton.Icon:SetSize(30, 30)
+  frame.FavoriteButton.Icon:ClearAllPoints()
+  frame.FavoriteButton.Icon:SetPoint("CENTER", 2, -3)
 
-        return
-      end
+  frame.NotesButton = CreateActionButton(addon.UI.Theme.Icons.Notes,
+    function(team)
+      return menu:NotesLabel(team)
+    end,
+    function(team)
+      addon.UI.Dialogs.TeamNotesDialog:Show(team)
+    end)
 
-      frame:SetTeam(updatedTeam)
-    end
-  )
+  frame.ScriptButton = CreateActionButton(addon.UI.Theme.Icons.Script,
+    function(team)
+      return menu:ScriptLabel(team)
+    end,
+    function(team)
+      addon.UI.Dialogs.TeamScriptDialog:Show(team)
+    end)
 
-  frame.FavoriteButton:SetScript(
-    "OnEnter",
-    function(button)
-      GameTooltip:SetOwner(
-        button,
-        "ANCHOR_RIGHT"
-      )
+  for _, button in ipairs({ frame.NotesButton, frame.ScriptButton }) do
+    local plus = button:CreateFontString(nil, "OVERLAY")
+    plus:SetFont(STANDARD_TEXT_FONT, 13, "OUTLINE")
+    plus:SetPoint("CENTER", button.Icon, "BOTTOMRIGHT", -3, 2)
+    plus:SetTextColor(0.2, 1, 0.2)
+    plus:SetText("+")
+    button.AddIndicator = plus
+  end
 
-      if frame.Team
-          and frame.Team.favorite then
-        GameTooltip:SetText(
-          L["REMOVE_FAVORITE"]
-        )
-      else
-        GameTooltip:SetText(
-          L["ADD_FAVORITE"]
-        )
-      end
-
-      GameTooltip:Show()
-    end
-  )
-
-  frame.FavoriteButton:SetScript(
-    "OnLeave",
+  frame.StatisticsButton = CreateActionButton(addon.UI.Theme.Icons.Statistics,
     function()
-      GameTooltip:Hide()
+      return L["STATISTICS"]
+    end,
+    function(team)
+      addon.UI.Dialogs.TeamStatisticsDialog:Show(team)
+    end)
+
+  function frame:LayoutIcons()
+    local inset = 3
+
+    for _, option in ipairs(TeamCard.IconOptions) do
+      local button = self[option.button]
+      local visible = addon.Settings:GetUI(option.key)
+
+      if option.field then
+        button.AddIndicator:SetShown(visible and addon.Utils:Trim(self.Team[option.field] or "") == "")
+      elseif visible and button == self.StatisticsButton then
+        visible = addon.Services.TeamStatistics:HasStats(self.Team)
+      end
+
+      button:SetShown(visible)
+      button:ClearAllPoints()
+
+      if visible then
+        button:SetPoint("RIGHT", self, "RIGHT", -inset, 0)
+        inset = inset + button:GetWidth()
+      end
     end
-  )
+
+    return inset + 3
+  end
 
   function frame:RefreshState()
     local team = self.Team
@@ -547,6 +499,7 @@ function TeamCard:Create(parent, team, folderColor)
 
   function frame:SetTeam(newTeam)
     self.Team = newTeam
+    local textInset = self:LayoutIcons()
 
     local title = newTeam.name or "Unnamed Team"
 
@@ -605,7 +558,7 @@ function TeamCard:Create(parent, team, folderColor)
         "RIGHT",
         self,
         "RIGHT",
-        -48,
+        -textInset,
         0
       )
 
@@ -631,7 +584,7 @@ function TeamCard:Create(parent, team, folderColor)
         "RIGHT",
         self,
         "RIGHT",
-        -48,
+        -textInset,
         0
       )
     else
@@ -668,7 +621,7 @@ function TeamCard:Create(parent, team, folderColor)
         "RIGHT",
         self,
         "RIGHT",
-        -48,
+        -textInset,
         0
       )
     end
@@ -792,6 +745,16 @@ function TeamCard:Create(parent, team, folderColor)
   ApplyVisualState(frame)
 
   return frame
+end
+
+function TeamCard:IsIconSetting(key)
+  for _, option in ipairs(self.IconOptions) do
+    if key == "ui." .. option.key then
+      return true
+    end
+  end
+
+  return false
 end
 
 local targetLoaderFrame = CreateFrame("Frame")

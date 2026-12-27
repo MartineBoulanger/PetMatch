@@ -4,20 +4,30 @@ local L = addon.L
 
 local TeamContextMenu = {}
 
+function TeamContextMenu:FavoriteLabel(team)
+  return team.favorite and L["REMOVE_FAVORITE"] or L["ADD_FAVORITE"]
+end
+
+function TeamContextMenu:ToggleFavorite(team)
+  local updated, message = addon.Services.Team:ToggleFavorite(team.id)
+
+  if not updated then
+    addon.Logger:Warn(message or L["UNABLE_FAVORITE_UPDATE"])
+  end
+end
+
+function TeamContextMenu:NotesLabel(team)
+  return addon.Utils:Trim(team.notes or "") ~= "" and L["EDIT_NOTES"] or L["ADD_NOTES"]
+end
+
+function TeamContextMenu:ScriptLabel(team)
+  return addon.Utils:Trim(team.script or "") ~= "" and L["EDIT_SCRIPT"] or L["ADD_SCRIPT"]
+end
+
 function TeamContextMenu:Show(owner, team)
   if not owner or not team then
     return
   end
-
-  local hasNotes =
-      addon.Utils:Trim(
-        team.notes or ""
-      ) ~= ""
-
-  local hasScript =
-      addon.Utils:Trim(
-        team.script or ""
-      ) ~= ""
 
   MenuUtil.CreateContextMenu(
     owner,
@@ -26,10 +36,12 @@ function TeamContextMenu:Show(owner, team)
         team.name or L["TEAM"]
       )
 
+      rootDescription:CreateButton(self:FavoriteLabel(team), function()
+        self:ToggleFavorite(team)
+      end)
+
       rootDescription:CreateButton(
-        hasNotes
-        and L["EDIT_NOTES"]
-        or L["ADD_NOTES"],
+        self:NotesLabel(team),
         function()
           addon.UI.Dialogs.TeamNotesDialog:Show(
             team
@@ -38,9 +50,7 @@ function TeamContextMenu:Show(owner, team)
       )
 
       rootDescription:CreateButton(
-        hasScript
-        and L["EDIT_SCRIPT"]
-        or L["ADD_SCRIPT"],
+        self:ScriptLabel(team),
         function()
           addon.UI.Dialogs.TeamScriptDialog:Show(
             team

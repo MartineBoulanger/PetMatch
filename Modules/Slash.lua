@@ -1,5 +1,7 @@
 local _, addon = ...
+
 local Slash = {}
+
 function Slash:Initialize()
   SLASH_PETMATCH1 = "/petmatch"
   SLASH_PETMATCH2 = "/pm"
@@ -20,5 +22,6 @@ function Slash:Initialize()
     end
   end
 end
+
 addon.Slash = Slash
 addon.ModuleManager:Register("Slash", Slash)

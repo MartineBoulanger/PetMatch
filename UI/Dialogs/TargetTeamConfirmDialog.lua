@@ -191,8 +191,6 @@ function TargetTeamConfirmDialog:Show(team, npcID)
 
   dialog:Show()
   dialog:RefreshLayout()
-
-  self.Frame:Raise()
 end
 
 --------------------------------------------------

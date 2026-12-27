@@ -214,8 +214,6 @@ function FillLevellingQueueDialog:Show()
   self:UpdateSelection()
   dialog:Show()
   dialog:RefreshLayout()
-
-  self.Frame:Raise()
 end
 
 --------------------------------------------------

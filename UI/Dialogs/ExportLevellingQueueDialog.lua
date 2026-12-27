@@ -213,7 +213,7 @@ function ExportLevellingQueueDialog:CreateContent(dialog)
   self.Input:SetScript(
     "OnEscapePressed",
     function()
-      dialog:Cancel()
+      dialog:HandleEscape()
     end
   )
 

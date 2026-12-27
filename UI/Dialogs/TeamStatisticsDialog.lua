@@ -568,8 +568,6 @@ function TeamStatisticsDialog:Show(team)
 
   dialog:Show()
   dialog:RefreshLayout()
-
-  self.Frame:Raise()
 end
 
 --------------------------------------------------

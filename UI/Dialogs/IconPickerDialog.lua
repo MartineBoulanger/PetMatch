@@ -261,8 +261,8 @@ function IconPicker:CreateContent(dialog)
     self:FilterIcons(text)
   end)
 
-  self.SearchInput:SetScript("OnEscapePressed", function(input)
-    input:ClearFocus()
+  self.SearchInput:SetScript("OnEscapePressed", function()
+    dialog:HandleEscape()
   end)
 
   self.SearchInput:SetScript("OnEnterPressed", function(input)

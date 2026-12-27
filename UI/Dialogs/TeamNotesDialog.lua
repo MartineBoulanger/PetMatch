@@ -269,7 +269,7 @@ function TeamNotesDialog:CreateContent(dialog)
   self.Input:SetScript(
     "OnEscapePressed",
     function()
-      dialog:Cancel()
+      dialog:HandleEscape()
     end
   )
 end

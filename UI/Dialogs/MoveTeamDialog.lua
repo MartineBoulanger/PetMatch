@@ -274,8 +274,6 @@ function MoveTeamDialog:Show(team)
 
   dialog:Show()
   dialog:RefreshLayout()
-
-  self.Frame:Raise()
 end
 
 --------------------------------------------------

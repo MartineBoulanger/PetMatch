@@ -1,5 +1,5 @@
 ## Interface: 120105,120107
-## Version: 1.27.2
+## Version: 1.27.3
 ## Title: PetMatch
 ## Notes: Advanced pet battle management system.
 ## Notes-deDE: Fortgeschrittenes System zur Verwaltung von Haustierkämpfen.
@@ -106,6 +106,7 @@ UI/Base/Frame.lua
 UI/Base/Panel.lua
 UI/Base/Label.lua
 UI/Base/Button.lua
+UI/Base/CloseButton.lua
 UI/Base/Tooltip.lua
 UI/Base/Dialog.lua
 

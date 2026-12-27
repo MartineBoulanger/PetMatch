@@ -12,16 +12,12 @@ local CONTENT_PADDING = 14
 local CONTENT_TOP_SPACING = 0
 local SECTION_SPACING = 8
 
-local function RegisterEscapeHandler()
-  local name = "PetMatchPinnedPetCard"
+local pinnedCard
 
-  for _, registeredName in ipairs(UISpecialFrames) do
-    if registeredName == name then
-      return
-    end
+function PetCard:GetPinnedCard()
+  if pinnedCard and pinnedCard.Frame:IsVisible() then
+    return pinnedCard
   end
-
-  table.insert(UISpecialFrames, name)
 end
 
 function PetCard:Create(parent)
@@ -35,7 +31,7 @@ function PetCard:Create(parent)
   instance.Frame = CreateFrame("Frame", "PetMatchPinnedPetCard", UIParent, "DefaultPanelTemplate")
   instance.Frame:SetAttribute("UIPanelLayout-enabled", false)
 
-  RegisterEscapeHandler()
+  addon.UI.Base.Dialog:BindEscape(instance.Frame)
 
   instance.Frame:SetWidth(CARD_WIDTH)
   instance.Frame:SetFrameStrata("DIALOG")
@@ -69,7 +65,6 @@ function PetCard:Create(parent)
   -- Components
   --------------------------------------------------
   instance:CreateContent()
-  instance:CreateCloseButton()
 
   instance.Frame:HookScript("OnHide", function()
     if instance:IsPinned() then
@@ -84,7 +79,7 @@ function PetCard:Create(parent)
   instance:CreateVariantSection()
 
   addon.SkinManager:ApplyPetCard(instance.Frame)
-  addon.SkinManager:ApplyCloseButton(instance.CloseButton)
+  instance:CreateCloseButton()
 
   instance:SetPinned(false)
 
@@ -142,46 +137,23 @@ end
 --------------------------------------------------
 -- Close button
 --------------------------------------------------
+function PetCard:Close()
+  if self.CloseHandler then
+    self.CloseHandler()
+  else
+    self:SetPinned(false)
+    self:Hide()
+  end
+end
+
 function PetCard:CreateCloseButton()
-  local parent = self.Frame.TitleContainer or self.Frame
-
-  self.CloseButton = CreateFrame("Button", nil, parent, "UIPanelCloseButton")
-
-  self.CloseButton:SetPoint(
-    "TOPRIGHT",
-    self.Frame,
-    "TOPRIGHT",
-    0,
-    0
-  )
-
-  --------------------------------------------------
-  -- Make sure the button stays above the panel
-  --------------------------------------------------
-  self.CloseButton:SetFrameStrata(
-    self.Frame:GetFrameStrata()
-  )
-
-  self.CloseButton:SetFrameLevel(
-    parent:GetFrameLevel() + 20
-  )
-
-  --------------------------------------------------
-  -- Click
-  --------------------------------------------------
-  self.CloseButton:SetScript(
-    "OnClick",
-    function()
-      if self.CloseHandler then
-        self.CloseHandler()
-      else
-        self:SetPinned(false)
-        self:Hide()
-      end
+  self.CloseButton = addon.UI.Base.CloseButton:Create(self.Frame, function()
+    self:Close()
+  end, {
+    isVisible = function()
+      return self:IsPinned()
     end
-  )
-
-  self.CloseButton:Hide()
+  })
 end
 
 function PetCard:SetCloseHandler(handler)
@@ -217,6 +189,8 @@ function PetCard:SetPinned(pinned)
   end
 
   self.Pinned = pinned
+  pinnedCard = pinned and self or nil
+  self.Frame:EnableKeyboard(pinned)
 
   if self.CloseButton then
     self.CloseButton:SetShown(self.Pinned)
@@ -517,9 +491,7 @@ function PetCard:SetOwner(owner, anchor)
 
   frame:SetFrameStrata(strata)
 
-  if self.CloseButton then
-    self.CloseButton:SetFrameStrata(strata)
-  end
+  addon.UI.Base.CloseButton:Sync(self.CloseButton)
 
   frame:ClearAllPoints()
 

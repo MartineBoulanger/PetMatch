@@ -160,7 +160,7 @@ function EditTeamDialog:CreateContent(dialog)
   -- Keyboard handling
   --------------------------------------------------
   self.NameInput:SetScript("OnEnterPressed", function() dialog:Cancel() end)
-  self.NameInput:SetScript("OnEscapePressed", function() dialog:Cancel() end)
+  self.NameInput:SetScript("OnEscapePressed", function() dialog:HandleEscape() end)
 
   addon.SkinManager:ApplyEditBox(self.NameInput)
 end

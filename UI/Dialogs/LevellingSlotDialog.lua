@@ -250,14 +250,14 @@ function LevellingSlotDialog:CreateContent(dialog)
   self.MinimumLevelInput:SetScript(
     "OnEscapePressed",
     function()
-      dialog:Cancel()
+      dialog:HandleEscape()
     end
   )
 
   self.MinimumHealthInput:SetScript(
     "OnEscapePressed",
     function()
-      dialog:Cancel()
+      dialog:HandleEscape()
     end
   )
 end

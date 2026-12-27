@@ -86,6 +86,21 @@ function TeamStatisticsService:EnsureStats(team)
   return team.stats
 end
 
+local function HasResults(bucket)
+  return type(bucket) == "table" and (
+    (tonumber(bucket.wins) or 0) > 0
+    or (tonumber(bucket.losses) or 0) > 0
+    or (tonumber(bucket.draws) or 0) > 0
+  )
+end
+
+function TeamStatisticsService:HasStats(team)
+  local stats = team and team.stats
+
+  return type(stats) == "table"
+      and (HasResults(stats.pve) or HasResults(stats.pvp))
+end
+
 function TeamStatisticsService:GetStats(team)
   local stats = self:EnsureStats(team)
 

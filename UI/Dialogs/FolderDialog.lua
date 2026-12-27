@@ -435,7 +435,7 @@ function FolderDialog:CreateContent(dialog)
   self.NameInput:SetScript(
     "OnEscapePressed",
     function()
-      dialog:Cancel()
+      dialog:HandleEscape()
     end
   )
 
