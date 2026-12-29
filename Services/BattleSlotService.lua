@@ -78,16 +78,91 @@ local function ApplyAbilities(pets, abilities)
   end
 end
 
+-- A replacement load or clear inherits the pending load's single suspension.
+local suspendedMonitor
+local automaticCopies = {}
+
+function BattleSlotService:IsAutomaticCopy(team, slot, guid)
+  local copy = automaticCopies[slot]
+
+  return copy and copy.pets == team.pets
+      and copy.saved == team.pets[slot]
+      and copy.loaded == guid
+end
+
+local function BeginLoad()
+  automaticCopies = {}
+  BattleSlotService.LoadGeneration = BattleSlotService.LoadGeneration + 1
+
+  if not suspendedMonitor and addon.Services.LoadoutMonitor then
+    suspendedMonitor = addon.Services.LoadoutMonitor
+    suspendedMonitor:Suspend()
+  end
+
+  return BattleSlotService.LoadGeneration
+end
+
+local function FinishLoad(generation)
+  if generation == BattleSlotService.LoadGeneration
+      and suspendedMonitor then
+    local monitor = suspendedMonitor
+    suspendedMonitor = nil
+
+    monitor:Resume()
+  end
+end
+
+-- A manual slot change supersedes the pending retries just like a new team.
+if hooksecurefunc then
+  hooksecurefunc(C_PetJournal, "SetPetLoadOutInfo", function(slot)
+    if slot and not BattleSlotService.IsLoadingTeam then
+      automaticCopies[slot] = nil
+    end
+
+    if suspendedMonitor and not BattleSlotService.IsLoadingTeam then
+      FinishLoad(BattleSlotService.LoadGeneration)
+      BattleSlotService.LoadGeneration = BattleSlotService.LoadGeneration + 1
+    end
+  end)
+end
+
+local function CheckPets(pets, apply)
+  local matches = true
+
+  for slot = 1, 3 do
+    local expected = pets[slot]
+
+    -- nil leaves an ignored slot alone, "" clears an empty normal slot.
+    if expected and (C_PetJournal.GetPetLoadOutInfo(slot) or "") ~= expected then
+      matches = false
+
+      if apply then
+        BattleSlotService.IsLoadingTeam = true
+        C_PetJournal.SetPetLoadOutInfo(slot, expected)
+        BattleSlotService.IsLoadingTeam = false
+      end
+    end
+  end
+
+  return matches
+end
+
 local function ApplyAbilitiesWithRetry(pets, abilities, attempt, generation)
   attempt = attempt or 1
   if generation ~= BattleSlotService.LoadGeneration then
     return
   end
 
-  ApplyAbilities(
-    pets,
-    abilities
-  )
+  if C_PetBattles.IsInBattle() or InCombatLockdown() then
+    FinishLoad(generation)
+    return
+  end
+
+  local ready = CheckPets(pets, true)
+
+  if ready then
+    ApplyAbilities(pets, abilities)
+  end
 
   C_Timer.After(
     ABILITY_RETRY_DELAY,
@@ -97,14 +172,19 @@ local function ApplyAbilitiesWithRetry(pets, abilities, attempt, generation)
         return
       end
 
-      if AbilitiesMatch(abilities) then
+      local petsMatch = CheckPets(pets, false)
+      if petsMatch and AbilitiesMatch(abilities) then
+        local ui = addon.PetJournalModules and addon.PetJournalModules.Independent
+
+        if ui then
+          ui:QueueSlots()
+        end
+
         if type(PetJournal_UpdatePetLoadOut) == "function" then
           PetJournal_UpdatePetLoadOut()
         end
 
-        if addon.Services.LoadoutMonitor then
-          addon.Services.LoadoutMonitor:Resume()
-        end
+        FinishLoad(generation)
 
         return
       end
@@ -124,12 +204,10 @@ local function ApplyAbilitiesWithRetry(pets, abilities, attempt, generation)
         return
       end
 
-      if addon.Services.LoadoutMonitor then
-        addon.Services.LoadoutMonitor:Resume()
-      end
+      FinishLoad(generation)
 
       addon.Logger:Warn(
-        L["ABILITIES_ERROR"]
+        petsMatch and L["ABILITIES_ERROR"] or L["UNABLE_LOAD_TEAM"]
       )
     end
   )
@@ -455,6 +533,7 @@ function BattleSlotService:QueueCompletedLevellingSlots(completedPets)
 
   for slot = 1, 3 do
     local guid = self:GetSlot(slot)
+
     if guid and completedPets[guid] and IsLevellingSlot(team.specialSlots and team.specialSlots[slot]) then
       if not pending or pending.team ~= team or pending.profile ~= profile
           or pending.generation ~= self.LoadGeneration then
@@ -467,6 +546,7 @@ function BattleSlotService:QueueCompletedLevellingSlots(completedPets)
 
         self.PendingLevellingSlots = pending
       end
+
       pending.pets[slot] = guid
     end
   end
@@ -566,38 +646,31 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
   -- Saved team pet determines the species
   --------------------------------------------------
   local savedPet =
-      addon.Services.PetJournal:
-      GetPet(savedPetGUID)
+      addon.Services.PetJournal:GetPet(savedPetGUID)
 
   if not savedPet
       or not savedPet.speciesID then
     return savedPetGUID
   end
 
-  local speciesID =
-      savedPet.speciesID
+  local speciesID = savedPet.speciesID
 
   --------------------------------------------------
   -- Prefer the currently loaded pet when it is
   -- already a duplicate of the saved team pet.
   --------------------------------------------------
   local currentPetGUID =
-      C_PetJournal.GetPetLoadOutInfo(
-        slot
-      )
+      C_PetJournal.GetPetLoadOutInfo(slot)
 
   local currentPet
 
   if currentPetGUID then
     currentPet =
-        addon.Services.PetJournal:
-        GetPet(currentPetGUID)
+        addon.Services.PetJournal:GetPet(currentPetGUID)
   end
 
   local currentIsSameSpecies =
-      currentPet
-      and currentPet.speciesID
-      == speciesID
+      currentPet and currentPet.speciesID == speciesID
 
   --------------------------------------------------
   -- Do not keep a pet that is reserved for another
@@ -608,9 +681,7 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
   --------------------------------------------------
   local currentIsAvailable =
       currentPetGUID == savedPetGUID
-      or not usedPetGUIDs[
-      currentPetGUID
-      ]
+      or not usedPetGUIDs[currentPetGUID]
 
   local petGUID
 
@@ -632,17 +703,10 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
   --------------------------------------------------
   local health,
   maxHealth =
-      C_PetJournal.GetPetStats(
-        petGUID
-      )
+      C_PetJournal.GetPetStats(petGUID)
 
-  health =
-      tonumber(health)
-      or 0
-
-  maxHealth =
-      tonumber(maxHealth)
-      or 0
+  health = tonumber(health) or 0
+  maxHealth = tonumber(maxHealth) or 0
 
   local currentHealthState
 
@@ -668,18 +732,14 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
   -- species with a better health state.
   --------------------------------------------------
   local pets =
-      addon.Services.PetJournal:
-      GetAll()
+      addon.Services.PetJournal:GetAll()
 
   if type(pets) ~= "table" then
     return petGUID
   end
 
-  local bestPetGUID =
-      petGUID
-
-  local bestHealthState =
-      currentHealthState
+  local bestPetGUID = petGUID
+  local bestHealthState = currentHealthState
 
   for candidateGUID, candidate
   in pairs(pets) do
@@ -692,25 +752,18 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
     if candidateGUID ~= petGUID
         and candidateIsAvailable
         and type(candidate) == "table"
-        and candidate.speciesID
-        == speciesID
+        and candidate.speciesID == speciesID
         and candidate.canBattle ~= false
         and tonumber(candidate.level) == 25 then
       local candidateHealth,
       candidateMaxHealth =
-          C_PetJournal.GetPetStats(
-            candidateGUID
-          )
+          C_PetJournal.GetPetStats(candidateGUID)
 
       candidateHealth =
-          tonumber(
-            candidateHealth
-          ) or 0
+          tonumber(candidateHealth) or 0
 
       candidateMaxHealth =
-          tonumber(
-            candidateMaxHealth
-          ) or 0
+          tonumber(candidateMaxHealth) or 0
 
       local candidateHealthState
 
@@ -731,11 +784,8 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
       ------------------------------------------------
       if candidateHealthState
           > bestHealthState then
-        bestPetGUID =
-            candidateGUID
-
-        bestHealthState =
-            candidateHealthState
+        bestPetGUID = candidateGUID
+        bestHealthState = candidateHealthState
       end
     end
   end
@@ -744,9 +794,6 @@ local function ResolveHealthyDuplicate(savedPetGUID, slot, usedPetGUIDs, preserv
 end
 
 function BattleSlotService:LoadPets(pets, abilities, specialSlots, preserveCurrentDuplicates)
-  self.LoadGeneration = self.LoadGeneration + 1
-  local generation = self.LoadGeneration
-
   if type(pets) ~= "table" then
     return false, L["INVALID_PET_LIST"]
   end
@@ -779,7 +826,7 @@ function BattleSlotService:LoadPets(pets, abilities, specialSlots, preserveCurre
   --------------------------------------------------
   -- Resolve loadout
   --------------------------------------------------
-  local changedSlots = 0
+  local resolvedCount = 0
   local resolvedPets = {}
   local usedPetGUIDs = {}
   local resolvedAbilities = {}
@@ -795,18 +842,7 @@ function BattleSlotService:LoadPets(pets, abilities, specialSlots, preserveCurre
   end
 
   --------------------------------------------------
-  -- Suspend loadout monitoring while we apply team
-  --------------------------------------------------
-  if addon.Services.LoadoutMonitor then
-    addon.Services.LoadoutMonitor:Suspend()
-  end
-
-  local previousSummonedPetGUID = C_PetJournal.GetSummonedPetGUID()
-
-  self.IsLoadingTeam = true
-
-  --------------------------------------------------
-  -- Resolve and load pets
+  -- Resolve every slot before changing the current loadout.
   --------------------------------------------------
   for slot = 1, 3 do
     local specialSlot = specialSlots[slot]
@@ -822,12 +858,6 @@ function BattleSlotService:LoadPets(pets, abilities, specialSlots, preserveCurre
           )
 
       if resolveError then
-        self.IsLoadingTeam = false
-
-        if addon.Services.LoadoutMonitor then
-          addon.Services.LoadoutMonitor:Resume()
-        end
-
         return false, resolveError
       end
     else
@@ -839,7 +869,6 @@ function BattleSlotService:LoadPets(pets, abilities, specialSlots, preserveCurre
             preserveCurrentDuplicates
           )
     end
-
 
     resolvedPets[slot] = petGUID
 
@@ -857,42 +886,51 @@ function BattleSlotService:LoadPets(pets, abilities, specialSlots, preserveCurre
       resolvedAbilities[slot] = GetFirstAbilityIDs(petGUID)
     else
       resolvedAbilities[slot] =
-          abilities
-          and abilities[slot]
-          or {}
+          abilities and abilities[slot] or {}
     end
 
     ------------------------------------------------
-    -- Validate and apply pet
+    -- Validate the resolved pet, including random and levelling slots.
     ------------------------------------------------
     if petGUID then
-      usedPetGUIDs[petGUID] = true
-
       local pet = addon.Services.PetJournal:GetPet(petGUID)
+      if not pet or pet.canBattle == false then
+        return false, string.format("Pet in slot %d is unavailable", slot)
+      end
 
-      if not pet then
-        self.IsLoadingTeam = false
-
-        if addon.Services.LoadoutMonitor then
-          addon.Services.LoadoutMonitor:Resume()
+      for previous = 1, slot - 1 do
+        if resolvedPets[previous] == petGUID then
+          return false, L["INVALID_PET_LIST"]
         end
-
-        return false, string.format(
-          "Pet in slot %d is unavailable",
-          slot
-        )
       end
 
-      if C_PetJournal.GetPetLoadOutInfo(slot) ~= petGUID then
-        C_PetJournal.SetPetLoadOutInfo(slot, petGUID)
-      end
-
-      -- Count resolved slots, including already-correct pets.
-      changedSlots = changedSlots + 1
+      usedPetGUIDs[petGUID] = true
+      resolvedCount = resolvedCount + 1
     end
   end
 
-  self.IsLoadingTeam = false
+  if resolvedCount == 0 then
+    return false, L["NO_PETS_ERROR"]
+  end
+
+  local previousSummonedPetGUID = C_PetJournal.GetSummonedPetGUID()
+  local generation = BeginLoad()
+
+  for slot = 1, 3 do
+    if not specialSlots[slot] and pets[slot]
+        and resolvedPets[slot] ~= pets[slot] then
+      automaticCopies[slot] = {
+        pets = pets,
+        saved = pets[slot],
+        loaded = resolvedPets[slot]
+      }
+    end
+
+    if not resolvedPets[slot] and not specialSlots[slot] then
+      resolvedPets[slot] = ""
+    end
+  end
+  CheckPets(resolvedPets, true)
 
   --------------------------------------------------
   -- Handle summoned pet after team load
@@ -900,24 +938,13 @@ function BattleSlotService:LoadPets(pets, abilities, specialSlots, preserveCurre
   local summonedPetService = addon.Services.SummonedPet
 
   if summonedPetService then
-    if changedSlots > 0 and resolvedPets[1] then
+    if resolvedPets[1] and resolvedPets[1] ~= "" then
       summonedPetService:HandleTeamLoad(
         resolvedPets[1], previousSummonedPetGUID
       )
     else
       summonedPetService:Cancel()
     end
-  end
-
-  --------------------------------------------------
-  -- Nothing loaded
-  --------------------------------------------------
-  if changedSlots == 0 then
-    if addon.Services.LoadoutMonitor then
-      addon.Services.LoadoutMonitor:Resume()
-    end
-
-    return false, L["NO_PETS_ERROR"]
   end
 
   --------------------------------------------------
@@ -954,15 +981,8 @@ function BattleSlotService:Clear()
   --------------------------------------------------
   -- Cancel pending load / ability operations
   --------------------------------------------------
-  self.LoadGeneration = self.LoadGeneration + 1
-  self.IsLoadingTeam = false
-
-  --------------------------------------------------
-  -- Suspend loadout monitoring
-  --------------------------------------------------
-  if addon.Services.LoadoutMonitor then
-    addon.Services.LoadoutMonitor:Suspend()
-  end
+  local generation = BeginLoad()
+  self.IsLoadingTeam = true
 
   --------------------------------------------------
   -- Clear all battle pet slots
@@ -974,6 +994,8 @@ function BattleSlotService:Clear()
     )
   end
 
+  self.IsLoadingTeam = false
+
   --------------------------------------------------
   -- Refresh Blizzard loadout UI
   --------------------------------------------------
@@ -984,25 +1006,18 @@ function BattleSlotService:Clear()
   --------------------------------------------------
   -- Resume loadout monitoring
   --------------------------------------------------
-  if addon.Services.LoadoutMonitor then
-    addon.Services.LoadoutMonitor:Resume()
-  end
+  FinishLoad(generation)
 
   return true
 end
 
 function BattleSlotService:GetSlotLoadout(slot)
   if type(slot) ~= "number"
-      or slot < 1
-      or slot > 3 then
+      or slot < 1 or slot > 3 then
     return nil
   end
 
-  local petGUID,
-  ability1,
-  ability2,
-  ability3,
-  locked =
+  local petGUID, ability1, ability2, ability3, locked =
       C_PetJournal.GetPetLoadOutInfo(slot)
 
   return {
@@ -1025,12 +1040,10 @@ function BattleSlotService:GetCurrentLoadout()
   }
 
   for slot = 1, 3 do
-    local slotInfo =
-        self:GetSlotLoadout(slot)
+    local slotInfo = self:GetSlotLoadout(slot)
 
     if slotInfo then
-      loadout.pets[slot] =
-          slotInfo.petGUID
+      loadout.pets[slot] = slotInfo.petGUID
 
       loadout.abilities[slot] = {
         [1] = slotInfo.abilities[1],

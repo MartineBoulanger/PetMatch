@@ -191,7 +191,16 @@ function TeamList:RegisterEvents()
 
     addon.EventBus:Register(
       addon.Events.FOLDER_DELETED,
-      function()
+      function(folder)
+        if self.ExpandedFolderKey == folder.id then
+          local folders = addon.Services.Folder
+          self.ExpandedFolderKey = folders.UNSORTED
+          if folders:GetSelectedKey() ~= folders.UNSORTED then
+            folders:Select(folders.UNSORTED)
+          end
+          self:Refresh(folders.UNSORTED)
+          return
+        end
         self:Refresh()
       end
     )

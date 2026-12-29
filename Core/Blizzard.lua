@@ -553,6 +553,21 @@ function Blizzard:Initialize()
   )
 
   addon.EventBus:Register(
+    addon.Events.TEAM_DELETED,
+    function(team, wasActive)
+      if wasActive then
+        UpdateLoadoutTitle(nil)
+      end
+
+      local card = addon.UI.Components.TargetTeamCard
+
+      if card and card.SavedTeam == team then
+        card:Clear()
+      end
+    end
+  )
+
+  addon.EventBus:Register(
     addon.Events.PROFILE_CHANGED,
     function()
       local team = addon.Services.Team:GetLoadedTeam()

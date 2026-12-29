@@ -176,6 +176,13 @@ end
 
 if addon.EventBus and addon.Events then
   addon.EventBus:Register(
+    addon.Events.PROFILE_CHANGED,
+    function(name, previousName)
+      API:FireCallback("PROFILE_CHANGED", name, previousName)
+    end
+  )
+
+  addon.EventBus:Register(
     addon.Events.TEAM_CREATED,
     function(team)
       API:FireCallback(

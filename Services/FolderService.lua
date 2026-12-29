@@ -170,12 +170,13 @@ function FolderService:Delete(folderID, deleteTeams)
     end
   end
 
+  local wasSelected = self:GetSelectedKey() == folderID
   folders[folderID] = nil
 
   addon.Settings:GetUI("hiddenFolderTabs")[folderID] = nil
 
-  if self:GetSelectedKey() == folderID then
-    addon.Settings:Set("selectedFolderKey", self.UNSORTED)
+  if wasSelected then
+    self:Select(self.UNSORTED)
   end
 
   addon.EventBus:Fire(

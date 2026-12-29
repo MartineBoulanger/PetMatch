@@ -24,7 +24,8 @@ function TeamCompareService:Compare(team, currentSlots)
 
       local currentPetGUID = currentSlots[slot]
 
-      if savedPetGUID ~= currentPetGUID then
+      if savedPetGUID ~= currentPetGUID
+          and not addon.Services.BattleSlot:IsAutomaticCopy(team, slot, currentPetGUID) then
         changedSlots[slot] = true
       end
     end
@@ -49,7 +50,8 @@ function TeamCompareService:CompareWithCurrentSlots(team)
 
       local currentPet = currentLoadout.pets[slot]
 
-      if savedPet ~= currentPet then
+      if savedPet ~= currentPet
+          and not addon.Services.BattleSlot:IsAutomaticCopy(team, slot, currentPet) then
         changedSlots[slot] = true
       else
         local savedAbilities = team.abilities and team.abilities[slot]

@@ -1134,6 +1134,9 @@ end
 
 function ImportExportService:ImportRematchDocumentAsync(document, options)
   options = options or {}
+  -- Folder IDs and duplicate checks belong to the original profile.
+  -- Comparing tables also detects a profile overwritten under the same name.
+  local importProfile = addon.Profiles:GetCurrentProfile()
 
   local defaultFolderID = nil
 
@@ -1243,6 +1246,14 @@ function ImportExportService:ImportRematchDocumentAsync(document, options)
     while index <= total
       and processed < batchSize
     do
+      if addon.Profiles:GetCurrentProfile() ~= importProfile then
+        if onError then
+          onError(L["IMPORT_PROFILE_CHANGED"])
+        end
+
+        return
+      end
+
       local item =
           workItems[index]
 
@@ -1395,7 +1406,7 @@ function ImportExportService:DecodeRematchPetTag(token)
 
   if token == "ZU" then
     return {
-      type = "unknown",
+      type = "unowned",
       special = true,
       rawPetTag = token,
     }

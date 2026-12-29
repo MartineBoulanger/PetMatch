@@ -43,13 +43,7 @@ local function DeleteFolder(
       errorMessage
       or L["UNABLE_DELETE_FOLDER"]
     )
-
-    return
   end
-
-  addon.Services.Folder:Select(
-    addon.Services.Folder.UNSORTED
-  )
 end
 
 local function CreateDialog()

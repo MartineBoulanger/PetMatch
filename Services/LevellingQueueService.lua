@@ -99,6 +99,88 @@ function LevellingQueueService:GetCount()
   return #self:GetAll()
 end
 
+-- A journal refresh can temporarily omit pets. Confirm missing GUIDs
+-- against a second ownership snapshot and a direct lookup before removal.
+function LevellingQueueService:CheckMissingPets(cache)
+  local queue = self:GetAll()
+
+  if #queue == 0 or type(cache) ~= "table" or not next(cache)
+      or not C_PetJournal.IsJournalUnlocked() then
+    self.PendingOwnershipCheck = nil
+
+    return
+  end
+
+  local pending = self.PendingOwnershipCheck
+  local missing
+
+  for _, guid in ipairs(queue) do
+    if not cache[guid] and not C_PetJournal.GetPetInfoByPetID(guid) then
+      missing = missing or {}
+      missing[guid] = true
+    elseif pending then
+      pending[guid] = nil
+    end
+  end
+
+  if not missing then
+    self.PendingOwnershipCheck = nil
+    return
+  end
+
+  if pending then
+    for guid in pairs(missing) do
+      if not pending[guid] then
+        pending = nil
+        break
+      end
+    end
+
+    if pending then
+      return
+    end
+  end
+
+  self.PendingOwnershipCheck = missing
+  C_Timer.After(2, function()
+    if self.PendingOwnershipCheck ~= missing then
+      return
+    end
+
+    self.PendingOwnershipCheck = nil
+
+    if self:GetAll() ~= queue or not C_PetJournal.IsJournalUnlocked() then
+      return
+    end
+
+    local owned = C_PetJournal.GetOwnedPetIDs()
+
+    if type(owned) ~= "table" or #owned == 0 then
+      return
+    end
+
+    for _, guid in ipairs(owned) do
+      missing[guid] = nil
+    end
+
+    local changed = false
+
+    for index = #queue, 1, -1 do
+      local guid = queue[index]
+
+      if missing[guid] and not C_PetJournal.GetPetInfoByPetID(guid) then
+        table.remove(queue, index)
+        addon.EventBus:Fire(addon.Events.LEVELLING_QUEUE_PET_REMOVED, guid, index)
+        changed = true
+      end
+    end
+
+    if changed then
+      FireChanged()
+    end
+  end)
+end
+
 function LevellingQueueService:RemoveCompletedPets(cache)
   local queue = self:GetAll()
   local changed = false
@@ -817,7 +899,12 @@ function LevellingQueueService:Initialize()
     end
   end
 
-  addon.EventBus:Register(addon.Events.PROFILE_CHANGED, CancelPendingReplacement)
+  addon.EventBus:Register(addon.Events.PROFILE_CHANGED, function()
+    CancelPendingReplacement()
+    self.PendingOwnershipCheck = nil
+    self:CheckMissingPets(addon.Services.PetJournal:GetAll())
+  end)
+
   addon.EventBus:Register(addon.Events.SETTINGS_CHANGED, function(key, value)
     if key == "levellingQueueAutoLoadNext" and value ~= true then
       CancelPendingReplacement()
@@ -828,6 +915,7 @@ function LevellingQueueService:Initialize()
     addon.Events.PET_JOURNAL_UPDATED,
     function(cache)
       self:RemoveCompletedPets(cache)
+      self:CheckMissingPets(cache)
       self:HandlePetJournalUpdated(cache)
     end
   )

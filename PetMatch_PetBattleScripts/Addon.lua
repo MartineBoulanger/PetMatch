@@ -288,6 +288,11 @@ function Plugin:SyncFromPetMatch()
         self:ImportTeamScript(team)
 
     if not success then
+      -- Never run a previous profile's script under a reused team ID.
+      if self:GetScript(teamID) then
+        self:RemoveScript(teamID)
+      end
+
       self:ReportImportError(
         team,
         errorMessage
@@ -431,6 +436,12 @@ function Plugin:RegisterPetMatchCallbacks()
     return
   end
 
+  self.petMatchProfileCallback = function()
+    self:SyncFromPetMatch()
+  end
+
+  PetMatch.API:RegisterCallback("PROFILE_CHANGED", self.petMatchProfileCallback)
+
   self.petMatchTeamCreatedCallback =
       function(team)
         self:OnPetMatchTeamCreated(team)
@@ -465,6 +476,11 @@ end
 function Plugin:UnregisterPetMatchCallbacks()
   if not PetMatch.API.UnregisterCallback then
     return
+  end
+
+  if self.petMatchProfileCallback then
+    PetMatch.API:UnregisterCallback("PROFILE_CHANGED", self.petMatchProfileCallback)
+    self.petMatchProfileCallback = nil
   end
 
   if self.petMatchTeamCreatedCallback then
@@ -523,7 +539,7 @@ function Plugin:OnEnable()
   self:RegisterPetMatchCallbacks()
 
   --------------------------------------------------
-  -- One full sync at startup only
+  -- Initial sync, repeated when the active PetMatch profile changes
   --------------------------------------------------
   self:SyncFromPetMatch()
 end

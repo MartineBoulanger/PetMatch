@@ -88,27 +88,6 @@ local EXPANSION_OUTLIERS = {
   [4816] = 11
 }
 
-local function FindExpansion(speciesID, expansionID)
-  local range = EXPANSION_RANGES[expansionID]
-
-  if not range then
-    return nil
-  end
-
-  local firstSpeciesID = range[1]
-  local lastSpeciesID = range[2]
-
-  if speciesID < firstSpeciesID then
-    return FindExpansion(speciesID, expansionID - 1)
-  end
-
-  if speciesID > lastSpeciesID then
-    return FindExpansion(speciesID, expansionID + 1)
-  end
-
-  return expansionID
-end
-
 function PetExpansion:GetExpansionID(speciesID)
   speciesID = tonumber(speciesID)
 
@@ -122,7 +101,17 @@ function PetExpansion:GetExpansionID(speciesID)
     return outlierExpansion
   end
 
-  return FindExpansion(speciesID, 4)
+  -- there are holes between ranges, but the IDs between the ranges are non-existing pets
+  -- this check is a failsafe
+  for expansionID = 0, #EXPANSION_RANGES do
+    local range = EXPANSION_RANGES[expansionID]
+
+    if speciesID >= range[1] and speciesID <= range[2] then
+      return expansionID
+    end
+  end
+
+  return nil
 end
 
 function PetExpansion:GetExpansionNameByID(expansionID)

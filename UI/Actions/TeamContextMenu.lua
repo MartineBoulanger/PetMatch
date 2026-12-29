@@ -69,6 +69,25 @@ function TeamContextMenu:Show(owner, team)
       rootDescription:CreateDivider()
 
       local teamService = addon.Services.Team
+
+      for slot = 1, 3 do
+        local pet = teamService:GetRepairPet(team, slot)
+
+        if pet then
+          rootDescription:CreateButton(
+            string.format(L["RESTORE_TEAM_SLOT"], slot, pet.name),
+            function()
+              local current = teamService:GetRepairPet(team, slot)
+
+              if teamService:Get(team.id) == team
+                  and current and current.petGUID == pet.petGUID then
+                teamService:SetPet(team.id, slot, pet.petGUID)
+              end
+            end
+          )
+        end
+      end
+
       local index = teamService:GetIndex(team.id)
       local teams = teamService:GetTeamsInFolder(team.folderID)
 

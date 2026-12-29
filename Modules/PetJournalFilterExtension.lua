@@ -2948,7 +2948,6 @@ end
 
 function FilterExtension:RefreshFilterBar()
   self:UpdateFilterBar(#ActiveItems)
-  independent:FinishReveal(ActiveItems)
 end
 
 function FilterExtension:UpdatePetTypeFilterDisplay()

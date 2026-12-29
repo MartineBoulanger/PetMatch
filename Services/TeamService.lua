@@ -85,6 +85,7 @@ end
 function TeamService:GetFolders()
   local profile = GetProfile()
   profile.folders = profile.folders or {}
+
   return profile.folders
 end
 
@@ -157,6 +158,124 @@ function TeamService:AddToFolder(teamID, folderID)
   return true
 end
 
+-- A caged pet gets a new GUID when learned again. Keep its species with
+-- the saved slot, even while the original instance is unavailable.
+local function RememberSpecies(team, slot)
+  local guid = team.pets[slot]
+
+  team.speciesIDs = team.speciesIDs or {}
+  team.speciesIDs[slot] = guid and addon.Services.PetJournal:GetSpeciesID(guid) or nil
+end
+
+local function RememberTeamSpecies(team)
+  for slot = 1, 3 do
+    RememberSpecies(team, slot)
+  end
+end
+
+local function IsReserved(team, guid)
+  for slot = 1, 3 do
+    if team.pets[slot] == guid then return true end
+  end
+
+  return false
+end
+
+local function RestorePets(team, journal)
+  local changed = false
+  for slot = 1, 3 do
+    local guid = team.pets[slot]
+    if guid and not (team.specialSlots and team.specialSlots[slot]) then
+      local pet = journal.Cache[guid]
+
+      if pet then
+        team.speciesIDs = team.speciesIDs or {}
+        team.speciesIDs[slot] = pet.speciesID
+      elseif team.speciesIDs and team.speciesIDs[slot] then
+        local species = team.speciesIDs[slot]
+        local best
+
+        for _, candidate in ipairs(journal.OwnedPetsBySpeciesID[species] or {}) do
+          local copy = journal.Cache[candidate]
+
+          if copy and copy.canBattle and not IsReserved(team, candidate)
+              and (not best or copy.level > best.level
+                or (copy.level == best.level and copy.quality > best.quality)) then
+            best = copy
+          end
+        end
+
+        if best and not C_PetJournal.GetPetInfoByPetID(guid) then
+          team.pets[slot] = best.petGUID
+          changed = true
+        end
+      end
+    end
+  end
+
+  return changed
+end
+
+addon.EventBus:Register(addon.Events.PET_JOURNAL_UPDATED, function()
+  local current = GetProfile()
+
+  for _, profile in pairs(addon.DB.profiles) do
+    for _, team in pairs(profile.teams or {}) do
+      if team.pets and RestorePets(team, addon.Services.PetJournal) and profile == current then
+        addon.EventBus:Fire(addon.Events.TEAM_UPDATED, team)
+      end
+    end
+  end
+end)
+
+-- Older saves may only have a dead GUID. Let the player confirm a
+-- replacement from the corresponding battle slot, never guess a species.
+function TeamService:GetRepairPet(team, slot)
+  local old = team.pets and team.pets[slot]
+
+  if not old or (team.specialSlots and team.specialSlots[slot])
+      or C_PetJournal.GetPetInfoByPetID(old) then
+    return
+  end
+
+  local guid = addon.Services.BattleSlot:GetSlot(slot)
+
+  if not guid or IsReserved(team, guid) then
+    return
+  end
+
+  local pet = addon.Services.PetJournal:GetPet(guid)
+
+  if not pet or not pet.canBattle then
+    return
+  end
+
+  local species = team.speciesIDs and team.speciesIDs[slot]
+
+  if species and species ~= pet.speciesID then
+    return
+  end
+
+  local saved = team.abilities and team.abilities[slot]
+  if saved then
+    local ids = C_PetJournal.GetPetAbilityList(pet.speciesID)
+
+    if not ids then
+      return
+    end
+
+    for i = 1, 3 do
+      if saved[i] and saved[i] ~= 0
+          and saved[i] ~= ids[i]
+          and saved[i] ~= ids[i + 3] then
+        return
+      end
+    end
+  end
+
+  return pet
+end
+
 function TeamService:SetPet(teamID, slot, petGUID)
   local team = self:Get(teamID)
 
@@ -169,6 +288,9 @@ function TeamService:SetPet(teamID, slot, petGUID)
   end
 
   team.pets[slot] = petGUID
+
+  RememberSpecies(team, slot)
+
   team.modified = time()
 
   addon.EventBus:Fire(
@@ -207,6 +329,9 @@ function TeamService:AddPet(teamID, slot, petGUID)
   end
 
   team.pets[slot] = petGUID
+
+  RememberSpecies(team, slot)
+
   team.modified = time()
 
   addon.EventBus:Fire(
@@ -232,35 +357,33 @@ function TeamService:Delete(teamID)
     return false
   end
 
+  local wasSelected = self:GetSelectedID() == teamID
   teams[teamID] = nil
 
   local loaded = self.LoadedTeam
 
-  if loaded
+  local wasLoaded = loaded ~= nil
       and loaded.profileName == addon.Profiles:GetCurrentProfileName()
-      and loaded.teamID == teamID then
+      and loaded.teamID == teamID
+  if wasLoaded then
     self.LoadedTeam = nil
   end
 
   local profile = addon.Profiles:GetCurrentProfile()
 
-  if profile.activeTeam == teamID then
+  local wasActive = profile.activeTeam == teamID
+  if wasActive then
     profile.activeTeam = nil
   end
 
-  if self:GetSelectedID() == teamID then
-    addon.Settings:Set("selectedTeamID", nil)
-
-    addon.EventBus:Fire(
-      addon.Events.TEAM_SELECTED,
-      nil,
-      nil
-    )
+  if wasSelected then
+    self:SelectForUI(nil)
   end
 
   addon.EventBus:Fire(
     addon.Events.TEAM_DELETED,
-    team
+    team,
+    wasLoaded or wasActive
   )
 
   return true
@@ -358,6 +481,9 @@ function TeamService:CreateFromBattleSlots(name, folderID, pendingSpecialSlots)
   end
 
   team.folderID = folderID
+
+  RememberTeamSpecies(team)
+
   team.modified = time()
 
   addon.EventBus:Fire(
@@ -378,8 +504,21 @@ function TeamService:Load(teamID)
   local profile = GetProfile()
   local preserveCurrentDuplicates = profile.activeTeam == teamID
 
-  addon.Services.TeamSetup:SetSlots(team.specialSlots)
-  addon.Services.TeamSetup:SetTargetNPCIDs(team.targetNPCIDs)
+  local rescanned = false
+  for slot = 1, 3 do
+    local guid = team.pets[slot]
+    if guid and not (team.specialSlots and team.specialSlots[slot])
+        and not C_PetJournal.GetPetInfoByPetID(guid) then
+      if not rescanned then
+        addon.Services.PetJournal:Scan()
+        rescanned = true
+      end
+
+      if not C_PetJournal.GetPetInfoByPetID(team.pets[slot]) then
+        return false, string.format(L["MISSING_TEAM_SLOT"], slot)
+      end
+    end
+  end
 
   local success, errorMessage =
       addon.Services.BattleSlot:LoadPets(
@@ -392,6 +531,9 @@ function TeamService:Load(teamID)
   if not success then
     return false, errorMessage
   end
+
+  addon.Services.TeamSetup:SetSlots(team.specialSlots)
+  addon.Services.TeamSetup:SetTargetNPCIDs(team.targetNPCIDs)
 
   self:SetActive(team.id)
 
@@ -539,6 +681,9 @@ function TeamService:ReplacePetsFromBattleSlots(teamID, pendingSpecialSlots)
   end
 
   team.pets = newPets
+
+  RememberTeamSpecies(team)
+
   team.abilities = newAbilities
   team.breeds = newBreeds
   team.specialSlots = newSpecialSlots
@@ -639,9 +784,11 @@ function TeamService:GetTeamsInFolder(folderID)
   table.sort(result, function(left, right)
     local leftOrder = GetFolderOrderValue(left)
     local rightOrder = GetFolderOrderValue(right)
+
     if leftOrder ~= rightOrder then
       return leftOrder < rightOrder
     end
+
     return string.lower(left.name or "")
         < string.lower(right.name or "")
   end)
@@ -651,8 +798,7 @@ end
 
 function TeamService:GetVisibleTeams(folderKey)
   folderKey =
-      folderKey
-      or addon.Services.Folder.ALL
+      folderKey or addon.Services.Folder.ALL
 
   local result = {}
 
@@ -664,21 +810,16 @@ function TeamService:GetVisibleTeams(folderKey)
       matchesFolder = true
     elseif folderKey
         == addon.Services.Folder.FAVORITES then
-      matchesFolder =
-          team.favorite == true
+      matchesFolder = team.favorite == true
     elseif folderKey
         == addon.Services.Folder.UNSORTED then
-      matchesFolder =
-          team.folderID == nil
+      matchesFolder = team.folderID == nil
     else
-      matchesFolder =
-          team.folderID == folderKey
+      matchesFolder = team.folderID == folderKey
     end
 
     local matchesSearch =
-        addon.Services.Search:MatchesTeam(
-          team
-        )
+        addon.Services.Search:MatchesTeam(team)
 
     if matchesFolder and matchesSearch then
       table.insert(result, team)
@@ -735,9 +876,11 @@ end
 
 function TeamService:GetSelected()
   local teamID = self:GetSelectedID()
+
   if not teamID then
     return nil
   end
+
   return self:Get(teamID)
 end
 
@@ -817,7 +960,8 @@ function TeamService:AddTag(teamID, tagID)
     return nil, L["NO_TEAM_FOUND"]
   end
 
-  if not addon.Services.Tag:Get(tagID) then
+  tagID = tonumber(tagID)
+  if not addon.Services.PetTag:GetDefinition(tagID) then
     return nil, L["TAG_NOT_FOUND"]
   end
 
@@ -850,6 +994,7 @@ function TeamService:RemoveTag(teamID, tagID)
     return nil, L["NO_TEAM_FOUND"]
   end
 
+  tagID = tonumber(tagID)
   team.tags = team.tags or {}
 
   if not team.tags[tagID] then
@@ -879,6 +1024,7 @@ function TeamService:ToggleTag(teamID, tagID)
     return nil, L["NO_TEAM_FOUND"]
   end
 
+  tagID = tonumber(tagID)
   team.tags = team.tags or {}
 
   if team.tags[tagID] then
@@ -891,7 +1037,7 @@ end
 function TeamService:HasTag(team, tagID)
   return team ~= nil
       and team.tags ~= nil
-      and team.tags[tagID] == true
+      and team.tags[tonumber(tagID)] == true
 end
 
 function TeamService:BuildFromImport(importData, resolvedPetsBySpeciesID)
@@ -1000,9 +1146,7 @@ function TeamService:CreateFromImport(importData, options)
     return nil, errorMessage, missingSpecies
   end
 
-  local conflictMode =
-      options.conflictMode
-      or "replace"
+  local conflictMode = options.conflictMode or "replace"
 
   local team =
       self:FindByName(
@@ -1039,6 +1183,9 @@ function TeamService:CreateFromImport(importData, options)
   end
 
   team.pets = importedTeam.pets
+
+  RememberTeamSpecies(team)
+
   team.abilities = importedTeam.abilities
   team.breeds = importedTeam.breeds
   team.specialSlots = importedTeam.specialSlots
@@ -1064,9 +1211,7 @@ function TeamService:OverrideFromImport(teamID, importData)
     return nil, L["NO_TEAM_SELECTED"], {}
   end
 
-  local importedTeam,
-  errorMessage,
-  missingSpecies =
+  local importedTeam, errorMessage, missingSpecies =
       self:BuildFromImport(importData)
 
   if not importedTeam then
@@ -1075,6 +1220,9 @@ function TeamService:OverrideFromImport(teamID, importData)
 
   existingTeam.name = importedTeam.name
   existingTeam.pets = importedTeam.pets
+
+  RememberTeamSpecies(existingTeam)
+
   existingTeam.abilities = importedTeam.abilities
   existingTeam.breeds = importedTeam.breeds
   existingTeam.specialSlots = importedTeam.specialSlots
@@ -1112,7 +1260,8 @@ function TeamService:LoadFromImport(importData)
   local success, loadError =
       addon.Services.BattleSlot:LoadPets(
         importedTeam.pets,
-        importedTeam.abilities
+        importedTeam.abilities,
+        importedTeam.specialSlots
       )
 
   if not success then
@@ -1120,6 +1269,14 @@ function TeamService:LoadFromImport(importData)
   end
 
   self.LoadedTeam = nil
+
+  self:ClearActive()
+
+  -- GetCurrentTeam also falls back to the selected saved team.
+  self:SelectForUI(nil)
+
+  addon.Services.TeamSetup:SetSlots(importedTeam.specialSlots)
+  addon.Services.TeamSetup:SetTargetNPCIDs(importedTeam.targetNPCIDs)
 
   addon.EventBus:Fire(
     addon.Events.TEAM_LOADED,

@@ -209,9 +209,25 @@ function PetSlot:SetPet(petGUID, team, slotIndex)
 
   if not pet then
     self:Clear()
+
+    local species = team and team.speciesIDs and team.speciesIDs[slotIndex]
+    local icon
+
+    if species then
+      icon = select(2, C_PetJournal.GetPetInfoBySpeciesID(species))
+    end
+
+    self.EmptyIcon:Hide()
+
+    self.Icon:SetTexture(icon or addon.UI.Theme.Icons.UnknownPet)
+    self.Icon:SetDesaturated(true)
+
+    self.Icon:Show()
+
     return
   end
 
+  self.Icon:SetDesaturated(false)
   self.PetGUID = petGUID
   self.Team = team
   self.SlotIndex = slotIndex
@@ -239,6 +255,7 @@ function PetSlot:SetPet(petGUID, team, slotIndex)
 end
 
 function PetSlot:SetSpecialSlot(specialSlot)
+  self.Icon:SetDesaturated(false)
   if type(specialSlot) ~= "table" then
     self:Clear()
     return

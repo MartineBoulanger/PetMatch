@@ -167,42 +167,15 @@ function ImportLevellingQueueDialog:RefreshPreview()
   if total == 0 then
     message = L["NO_PETS_FOUND"]
   elseif addable == total then
-    message =
-        string.format(
-          L["NUMBER_PETS_FOUND"],
-          total,
-          total == 1 and "" or "s",
-          total
-        )
+    message = string.format(L["NUMBER_PETS_FOUND"], total, addable)
   elseif addable == 0 then
-    message = string.format(
-      L["FOUND_BUT_NOT_ADDED"],
-      total,
-      total == 1 and "" or "s"
-    )
-
-    if unavailableTotal > 0 then
-      message = message .. string.format(
-        "\n" .. L["NUMBER_PETS_QUEUED"],
-        unavailableTotal,
-        unavailableTotal == 1 and " is" or "s are"
-      )
-    end
+    message = string.format(L["FOUND_BUT_NOT_ADDED"], total)
   else
-    message =
-        string.format(
-          L["NUMBER_PETS_FOUND_ADDED"],
-          total,
-          addable
-        )
+    message = string.format(L["NUMBER_PETS_FOUND_ADDED"], total, addable)
+  end
 
-    if unavailableTotal > 0 then
-      message = message .. string.format(
-        L["NUMBER_PETS_QUEUED"],
-        unavailableTotal,
-        unavailableTotal == 1 and " is" or "s are"
-      )
-    end
+  if unavailableTotal > 0 then
+    message = message .. "\n" .. string.format(L["NUMBER_PETS_QUEUED"], unavailableTotal)
   end
 
   self:SetStatus(message, addable == 0)
@@ -287,8 +260,7 @@ function ImportLevellingQueueDialog:Import()
   addon.Logger:Info(
     string.format(
       L["NUMBER_PETS_ADDED"],
-      added,
-      added == 1 and "" or "s"
+      added
     )
   )
 
