@@ -835,6 +835,20 @@ end
 --------------------------------------------------
 -- Pet Journal updated
 --------------------------------------------------
+-- A gift can already be in knownPets from an earlier scan or addon version.
+-- Recheck this specific pet after Blizzard has finished updating the journal.
+function LevellingQueueService:HandleUnwrap(petGUID)
+  if not petGUID then
+    return
+  end
+
+  local data = EnsureData()
+
+  if data then
+    data.knownPets[petGUID] = "wrapped"
+  end
+end
+
 function LevellingQueueService:HandlePetJournalUpdated(cache)
   local data = EnsureData()
 
@@ -848,37 +862,31 @@ function LevellingQueueService:HandlePetJournalUpdated(cache)
     return
   end
 
-  --------------------------------------------------
-  -- First scan:
-  -- remember all existing pets, but do NOT add them.
-  --------------------------------------------------
-
-  if data.initialized ~= true then
-    for petGUID in pairs(cache) do
-      data.knownPets[petGUID] = true
-    end
-    data.initialized = true
-    return
-  end
-
-  --------------------------------------------------
-  -- Later scans:
-  -- detect genuinely new pets.
-  --------------------------------------------------
+  local firstScan = data.initialized ~= true
   local autoAdd = addon.Settings:Get("levellingQueueAutoAddMode") == "enabled"
 
   for petGUID, pet in pairs(cache) do
-    local isNew = data.knownPets[petGUID] ~= true
+    local state = data.knownPets[petGUID]
 
-    -- Defer newly acquired gifts until unwrapping. Pets acquired with
-    -- auto-add disabled are still marked as known immediately.
-    if isNew and not (autoAdd and IsWrapped(petGUID)) then
-      data.knownPets[petGUID] = true
-      if autoAdd and CanBeLevelled(pet) and not self:Contains(petGUID) then
-        self:Add(petGUID)
+    if state ~= true then
+      if IsWrapped(petGUID) then
+        data.knownPets[petGUID] = "wrapped"
+      else
+        -- Existing pets are the baseline. Unwrapping is a new acquisition
+        -- even when the gift was already present on the first scan.
+        local acquired = not firstScan or state == "wrapped"
+        data.knownPets[petGUID] = true
+
+        if acquired and autoAdd and CanBeLevelled(pet) and not self:Contains(petGUID) then
+          if not self:Add(petGUID) and state == "wrapped" then
+            -- The live pet data may still be unavailable during the update.
+            data.knownPets[petGUID] = "wrapped"
+          end
+        end
       end
     end
   end
+  data.initialized = true
 end
 
 --------------------------------------------------

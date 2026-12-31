@@ -685,7 +685,8 @@ function UI:Ensure()
   end
 
   if type(C_PetJournal.ClearFanfare) == "function" then
-    hooksecurefunc(C_PetJournal, "ClearFanfare", function()
+    hooksecurefunc(C_PetJournal, "ClearFanfare", function(petGUID)
+      addon.Services.LevellingQueue:HandleUnwrap(petGUID)
       addon.Services.PetJournal:ScheduleScan()
       addon.Services.PetJournalFilterData:InvalidateRows()
 
