@@ -375,6 +375,15 @@ local function row(parent, name)
   end)
 
   b:SetScript('OnClick', function(self, key)
+    if key == 'LeftButton' and SpellIsTargeting() then
+      if self.petID and (self.slotIndex or (self.PetMatchItem
+            and self.PetMatchItem.canBattle)) then
+        C_PetJournal.SpellTargetBattlePet(self.petID)
+      end
+
+      return
+    end
+
     if key == 'RightButton' then
       if self.petID or self.slotIndex then
         menu(self)
@@ -431,9 +440,10 @@ end
 
 function UI:Bind(b, item)
   b.PetMatchItem = item
+  b.PetMatchShowGift = item.needsFanfare
 
   if b.PetMatchFavorite then
-    b.PetMatchFavorite:SetShown(item.petID ~= nil and item.isFavorite == true)
+    b.PetMatchFavorite:SetShown(not b.PetMatchShowGift and item.petID ~= nil and item.isFavorite == true)
   end
 
   b.petID = item.petID
@@ -444,7 +454,7 @@ function UI:Bind(b, item)
 
   local compact = addon.Settings:GetUI("compactPetListRows") == true
 
-  local hasLevel = item.canBattle == true and item.level and item.level > 0
+  local hasLevel = not b.PetMatchShowGift and item.canBattle == true and item.level and item.level > 0
 
   local name = item.customName and item.customName ~= "" and item.customName or item.name
 
@@ -452,7 +462,7 @@ function UI:Bind(b, item)
     name = name .. " (" .. item.level .. ")"
   end
 
-  if item.petID and addon.Settings:GetUI("petListBreedPosition") == "afterName" then
+  if not b.PetMatchShowGift and item.petID and addon.Settings:GetUI("petListBreedPosition") == "afterName" then
     local breed = addon.Services.Breed:GetJournalBreed(item.petID)
 
     if breed then
@@ -463,7 +473,7 @@ function UI:Bind(b, item)
   b.name:SetText(name)
   b.name:SetTextColor(1, .82, 0)
 
-  local color = addon.Constants.PET_RARITY_COLORS[item.rarity]
+  local color = not b.PetMatchShowGift and addon.Constants.PET_RARITY_COLORS[item.rarity]
 
   if b.PetMatchVisual then
     addon.UI.Components.PetRow:SetRarityColor(b.PetMatchVisual, color)
@@ -472,19 +482,21 @@ function UI:Bind(b, item)
     b.PetMatchLevel:SetShown(not compact and not not hasLevel)
   end
 
-  b.icon:SetTexture(item.icon or 134400)
+  -- Use the same gift texture as Blizzard's selected pet card.
+  b.icon:SetTexture(b.PetMatchShowGift and COLLECTIONS_FANFARE_ICON or item.icon or 134400)
   b.icon:SetDesaturated(not item.isOwned)
 
   b.dragButton.level:SetText('')
   b.dragButton.level:Hide()
 
   if b.family then
+    b.family:SetShown(not b.PetMatchShowGift)
     b.family:SetTexture(addon.Constants.PET_FAMILY_ICONS[item.petType])
   end
 
   b.subName:SetText(item.name or "")
   b.subName:SetTextColor(1, 1, 1)
-  b.subName:SetShown(not compact and item.customName ~= nil
+  b.subName:SetShown(not b.PetMatchShowGift and not compact and item.customName ~= nil
     and item.customName ~= "" and item.customName ~= item.name)
 
   if addon.PetJournalModules.UpdatePetButton then

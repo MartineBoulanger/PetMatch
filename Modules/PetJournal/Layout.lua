@@ -447,7 +447,7 @@ local function ApplyRowLayout(button)
     button.icon:SetSize(compact and 22 or 36, compact and 22 or 36)
     button.family:SetSize(compact and 28 or 40, compact and 28 or 40)
 
-    local item = button.PetMatchItem
+    local item = not button.PetMatchShowGift and button.PetMatchItem
 
     local hasLevel = item and item.canBattle == true and item.level and item.level > 0
     local hasCustom = item and item.customName and item.customName ~= "" and item.customName ~= item.name

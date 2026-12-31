@@ -1,5 +1,5 @@
-## Interface: 120105,120107
-## Version: 1.1.3
+## Interface: 120105,120107,120200
+## Version: 1.1.4
 ## Title: PetMatch - Pet Battle Scripts
 ## Notes: Pet Battle Scripts integration for PetMatch
 ## Author: FwenTheHunter

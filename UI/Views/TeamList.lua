@@ -22,6 +22,10 @@ function TeamList:Create(parent)
 
   self.Frame = frame
 
+  -- Match the queue footer's right inset and vertical center.
+  self.Count = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  self.Count:SetPoint("RIGHT", parent, "BOTTOMRIGHT", -23, 10)
+
   frame.cards = {}
   frame.items = {}
 
@@ -1089,6 +1093,14 @@ function TeamList:Refresh(revealKey, revealTeamID)
 
   self.Refreshing = true
   self:ClearItems()
+
+  -- Teams are keyed by ID. Count the whole profile before filtering the list.
+  local count = 0
+  for _ in pairs(addon.Services.Team:GetAllTeams()) do
+    count = count + 1
+  end
+
+  self.Count:SetText(count == 1 and L["ONE_TEAM"] or count .. L["DEL_TEAMS"])
 
   self.Frame.items = {}
   self.Frame.cards = {}

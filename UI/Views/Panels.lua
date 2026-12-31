@@ -415,13 +415,9 @@ function Panels:Create()
       )
 
   --------------------------------------------------
-  -- Open PML Logs Addon button
+  -- Companion addons sit beside the Pet Journal's help button.
   --------------------------------------------------
-  self.PMLButton =
-      self:CreatePMLButton(
-        self.TeamsFrame
-      )
-
+  self:CreateAddonButtons(PetJournal)
 
   self.TeamListBackground =
       CreateFrame(
@@ -785,45 +781,88 @@ function Panels:CreateNewFolderButton(parent)
   return button
 end
 
-function Panels:CreatePMLButton(parent)
-  local addonName = "PetMastersLeagueLogs"
+function Panels:CreateAddonButtons(journal)
+  local previous = journal.MainHelpButton or PetJournalTutorialButton
 
-  local loaded = C_AddOns.IsAddOnLoaded(addonName)
-
-  if not loaded then
-    return nil
+  if not previous then
+    return
   end
 
-  local button =
-      addon.UI.Base.Button:Create(
-        parent,
-        {
-          text = L["PML"],
-          width = 120,
-          height = 22,
+  local helpButton = previous
+  local size = 26
+  -- Scale Blizzard's border and highlight from their 32px reference size.
+  local scale = size / 32
 
-          onClick = function()
-            local pml = _G.PetMastersLeagueLogs
-            if pml and pml.Toggle then
-              pml.Toggle()
-            end
-          end,
-        }
-      )
+  local function createButton(name, toggle)
+    if not C_AddOns.IsAddOnLoaded(name) then
+      return
+    end
 
-  button:ClearAllPoints()
+    local button = CreateFrame("Button", nil, journal)
+    button:SetSize(size, size)
+    button:SetFrameLevel(previous:GetFrameLevel())
 
-  button:SetPoint(
-    "BOTTOMRIGHT",
-    parent,
-    "BOTTOMRIGHT",
-    0,
-    0
-  )
+    local first = previous == helpButton
+    local spacing = ((first and 32 or size) + size) / 2 + 1
 
-  self.AddonButton = button
+    button:SetPoint("CENTER", previous, "CENTER", spacing, first and 2 or 0)
 
-  return button
+    previous = button
+
+    local background = button:CreateTexture(nil, "BACKGROUND")
+    background:SetColorTexture(0, 0, 0, 1)
+
+    local icon = button:CreateTexture(nil, "ARTWORK")
+    icon:SetPoint("CENTER")
+    icon:SetSize(size - 2, size - 2)
+    icon:SetTexture(C_AddOns.GetAddOnMetadata(name, "IconTexture") or 134400)
+
+    local mask = button:CreateMaskTexture()
+    mask:SetTexture("Interface\\CHARACTERFRAME\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    mask:SetAllPoints(icon)
+
+    background:SetAllPoints(icon)
+    background:AddMaskTexture(mask)
+    icon:AddMaskTexture(mask)
+
+    local ring = button:CreateTexture(nil, "OVERLAY")
+    ring:SetSize(64 * scale, 64 * scale)
+    ring:SetPoint("CENTER", button, "CENTER", 12 * scale, -13 * scale)
+    ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
+
+    local highlight = button:CreateTexture(nil, "HIGHLIGHT")
+    highlight:SetPoint("CENTER", button, "CENTER", -scale, scale)
+    highlight:SetSize(46 * scale, 46 * scale)
+    highlight:SetTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
+    highlight:SetBlendMode("ADD")
+
+    button:SetScript("OnClick", toggle)
+    button:SetScript("OnEnter", function(owner)
+      GameTooltip:SetOwner(owner, "ANCHOR_TOP")
+      GameTooltip:SetText(C_AddOns.GetAddOnMetadata(name, "Title") or name, 1, 0.82, 0)
+      GameTooltip:AddLine(L["TOGGLE_ADDON_TOOLTIP"], 1, 1, 1, true)
+      GameTooltip:Show()
+    end)
+
+    button:SetScript("OnLeave", function()
+      GameTooltip:Hide()
+    end)
+
+    return button
+  end
+
+  self.PMLButton = createButton("PetMastersLeagueLogs", function()
+    local pml = _G.PetMastersLeagueLogs
+    if pml and pml.Toggle then
+      pml.Toggle()
+    end
+  end)
+
+  self.PFFHButton = createButton("PetFamilyFamiliarHelper", function()
+    if _G.PFFH_Toggle then
+      _G.PFFH_Toggle()
+    end
+  end)
 end
 
 function Panels:Refresh()

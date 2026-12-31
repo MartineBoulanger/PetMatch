@@ -567,6 +567,48 @@ local function ApplyNameRightAnchor(button, rightRegion)
   button.name:SetJustifyV("MIDDLE")
 end
 
+local function UpdateNewLabel(button)
+  local label = button.PetMatchNew
+
+  if not button.PetMatchShowGift then
+    if label then
+      label:Hide()
+      button.PetMatchNewGlow:Hide()
+    end
+
+    return
+  end
+
+  if not label then
+    -- Match Blizzard_PetCollection.xml, including the localized label.
+    label = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+
+    label:SetDrawLayer("OVERLAY", 2)
+    label:SetWordWrap(false)
+    label:SetJustifyH("CENTER")
+    label:SetText(NEW_CAPS)
+    label:SetShadowColor(NEW_FEATURE_SHADOW_COLOR:GetRGBA())
+
+    button.PetMatchNew = label
+
+    local glow = button:CreateTexture(nil, "OVERLAY", nil, 2)
+
+    glow:SetAtlas("collections-newglow")
+    glow:SetPoint("TOPLEFT", label, "TOPLEFT", -20, 10)
+    glow:SetPoint("BOTTOMRIGHT", label, "BOTTOMRIGHT", 20, -10)
+
+    button.PetMatchNewGlow = glow
+  end
+
+  label:ClearAllPoints()
+  label:SetPoint("RIGHT", button, "RIGHT", -15, 0)
+  label:Show()
+
+  button.PetMatchNewGlow:Show()
+
+  return label
+end
+
 local function LayoutRightSide(
     button, breedLabel, tagIcon, levelingIcon, teamIcon
 )
@@ -855,6 +897,7 @@ local function UpdatePetButton(button, elementData)
 
   local petGUID = GetPetGUID(elementData)
 
+  local newLabel = UpdateNewLabel(button)
   if not petGUID then
     button.petGUID = nil
     ClearPetMatchDisplay(button)
@@ -863,6 +906,13 @@ local function UpdatePetButton(button, elementData)
 
   button.petGUID = petGUID
   InstallLevellingDrag(button)
+
+  if newLabel then
+    ClearBreedLabel(button)
+    ClearStatusIcons(button)
+    ApplyNameRightAnchor(button, newLabel)
+    return
+  end
 
   local breedLabel
 
@@ -995,7 +1045,8 @@ local function RefreshVisiblePetMembershipIcons()
   end
 
   scrollBox:ForEachFrame(function(button)
-    if not button or not button:IsVisible() then
+    if not button or button.PetMatchShowGift
+        or not button:IsVisible() then
       return
     end
 
