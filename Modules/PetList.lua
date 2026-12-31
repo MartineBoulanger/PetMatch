@@ -907,6 +907,24 @@ local function UpdatePetButton(button, elementData)
   button.petGUID = petGUID
   InstallLevellingDrag(button)
 
+  local tooltip = addon.UI.Components.PetTooltip
+
+  if tooltip and button.dragButton then
+    if not button.PetMatchDragTooltipProvider then
+      button.PetMatchDragTooltipProvider = function()
+        if button.petID then return "petGUID", button.petID end
+        if button.speciesID then return "speciesID", button.speciesID end
+      end
+    end
+    tooltip:Attach(
+      button.dragButton,
+
+      button.PetMatchDragTooltipProvider,
+
+      "ANCHOR_RIGHT"
+    )
+  end
+
   if newLabel then
     ClearBreedLabel(button)
     ClearStatusIcons(button)
@@ -1006,24 +1024,6 @@ local function UpdatePetButton(button, elementData)
   end
 
   PositionFavoriteIcon(button)
-
-  local tooltip = addon.UI.Components.PetTooltip
-
-  if tooltip and button.dragButton then
-    if not button.PetMatchDragTooltipProvider then
-      button.PetMatchDragTooltipProvider = function()
-        if button.petID then return "petGUID", button.petID end
-        if button.speciesID then return "speciesID", button.speciesID end
-      end
-    end
-    tooltip:Attach(
-      button.dragButton,
-
-      button.PetMatchDragTooltipProvider,
-
-      "ANCHOR_RIGHT"
-    )
-  end
 end
 
 addon.PetJournalModules.UpdatePetButton = UpdatePetButton

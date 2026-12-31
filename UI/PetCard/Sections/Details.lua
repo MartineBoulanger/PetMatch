@@ -64,6 +64,13 @@ function Details:Create(parent)
     1
   )
 
+  -- Keep the journal behind the card from showing through its artwork.
+  instance.GiftBackdrop = instance.Frame:CreateTexture(nil, "BACKGROUND", nil, -8)
+  instance.GiftBackdrop:SetPoint("TOPLEFT", instance.Frame, "TOPLEFT", 2, -2)
+  instance.GiftBackdrop:SetPoint("BOTTOMRIGHT", instance.Frame, "BOTTOMRIGHT", -2, 2)
+  instance.GiftBackdrop:SetColorTexture(0, 0, 0, 1)
+  instance.GiftBackdrop:Hide()
+
   instance.Background = addon.UI.PetCard.Background:Create(instance.Frame)
 
   instance.Model =
@@ -327,7 +334,9 @@ function Details:UpdateOwnership(speciesID)
   self.OwnershipText:SetText(text)
 end
 
-function Details:SetPet(pet)
+function Details:SetPet(pet, wrapped)
+  self.GiftBackdrop:SetShown(not not (pet and wrapped))
+
   if not pet then
     self:CancelModelTimer()
     self:SetPetModel(nil, nil)
@@ -343,8 +352,9 @@ function Details:SetPet(pet)
   self:UpdateCollected(pet.speciesID)
   self:UpdateOwnership(pet.speciesID)
 
+  -- Reuse the regular hover scene and its single actor for the gift.
   self:SchedulePetModel(
-    pet.displayID,
+    wrapped and WRAPPED_PRESENT_CREATURE_DISPLAY_ID or pet.displayID,
     pet.speciesID
   )
 end

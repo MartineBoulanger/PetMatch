@@ -55,6 +55,10 @@ local function GetPetInfo(petGUID)
   return pet
 end
 
+local function IsWrapped(petGUID)
+  return C_PetJournal.PetNeedsFanfare and C_PetJournal.PetNeedsFanfare(petGUID)
+end
+
 local function CanBeLevelled(pet)
   if type(pet) ~= "table" then
     return false
@@ -585,7 +589,7 @@ function LevellingQueueService:GetFillCandidates(filters)
 
   for petGUID, cachedPet in pairs(cache) do
     if type(cachedPet) == "table" and queued[petGUID] ~= true
-        and CanBeLevelled(cachedPet) then
+        and CanBeLevelled(cachedPet) and not IsWrapped(petGUID) then
       --------------------------------------------------
       -- The cache has no experience, so read the
       -- full pet for the pets that qualify.
@@ -722,7 +726,7 @@ function LevellingQueueService:HasFillCandidates()
 
   for petGUID, cachedPet in pairs(cache) do
     if type(cachedPet) == "table" and queued[petGUID] ~= true
-        and CanBeLevelled(cachedPet) then
+        and CanBeLevelled(cachedPet) and not IsWrapped(petGUID) then
       return true
     end
   end
@@ -764,7 +768,7 @@ function LevellingQueueService:Fill(candidates)
   local function IsStillEligible(candidate)
     local petGUID = candidate.petGUID
 
-    if not petGUID or queued[petGUID] == true then
+    if not petGUID or queued[petGUID] == true or IsWrapped(petGUID) then
       return false
     end
 
@@ -866,17 +870,13 @@ function LevellingQueueService:HandlePetJournalUpdated(cache)
   for petGUID, pet in pairs(cache) do
     local isNew = data.knownPets[petGUID] ~= true
 
-    --------------------------------------------------
-    -- Always mark it as known.
-    --
-    -- This is intentional even when auto-add
-    -- is disabled.
-    --------------------------------------------------
-    data.knownPets[petGUID] = true
-
-    if isNew and autoAdd and type(pet) == "table"
-        and CanBeLevelled(pet) and not self:Contains(petGUID) then
-      self:Add(petGUID)
+    -- Defer newly acquired gifts until unwrapping. Pets acquired with
+    -- auto-add disabled are still marked as known immediately.
+    if isNew and not (autoAdd and IsWrapped(petGUID)) then
+      data.knownPets[petGUID] = true
+      if autoAdd and CanBeLevelled(pet) and not self:Contains(petGUID) then
+        self:Add(petGUID)
+      end
     end
   end
 end

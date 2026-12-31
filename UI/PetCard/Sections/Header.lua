@@ -650,7 +650,7 @@ end
 --------------------------------------------------
 -- Pet
 --------------------------------------------------
-function Header:SetPet(pet)
+function Header:SetPet(pet, wrapped)
   self.Pet = pet
 
   self.PetType =
@@ -694,9 +694,38 @@ function Header:SetPet(pet)
   -- Pet icon
   --------------------------------------------------
 
-  self.PetIcon.Icon:SetTexture(
-    pet.icon
-  )
+  self.PetIcon.Icon:SetTexture(wrapped and COLLECTIONS_FANFARE_ICON or pet.icon)
+
+  if wrapped and not self.NewLabel then
+    local label = self.Frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    label:SetText(NEW_CAPS)
+    label:SetWordWrap(false)
+    label:SetShadowColor(NEW_FEATURE_SHADOW_COLOR:GetRGBA())
+    label:SetPoint("TOP", self.Name, "BOTTOM", 0, -3)
+
+    self.NewLabel = label
+
+    local glow = self.Frame:CreateTexture(nil, "OVERLAY", nil, 2)
+    glow:SetAtlas("collections-newglow")
+    glow:SetPoint("TOPLEFT", label, "TOPLEFT", -20, 10)
+    glow:SetPoint("BOTTOMRIGHT", label, "BOTTOMRIGHT", 20, -10)
+
+    self.NewGlow = glow
+  end
+
+  if self.NewLabel then
+    self.NewLabel:SetShown(not not wrapped)
+    self.NewGlow:SetShown(not not wrapped)
+
+    self.Name:ClearAllPoints()
+    if not wrapped then
+      self.Name:SetPoint("CENTER", self.Frame, "CENTER", 0, 0)
+    end
+
+    local offset = wrapped and (self.NewLabel:GetStringHeight() + 3) / 2 or 0
+    self.Name:SetPoint("LEFT", self.PetIcon, "RIGHT", 10, offset)
+    self.Name:SetPoint("RIGHT", self.FamilyIcon, "LEFT", -10, offset)
+  end
 
   self.PetIcon.Border:SetVertexColor(
     r,

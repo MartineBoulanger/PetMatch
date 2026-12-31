@@ -78,6 +78,13 @@ function PetCard:Create(parent)
   instance:CreateBreedSection()
   instance:CreateVariantSection()
 
+  addon.EventBus:Register(addon.Events.PET_JOURNAL_UPDATED, function()
+    if instance.WrappedGUID and instance.Pet and instance.Frame:IsShown()
+        and not C_PetJournal.PetNeedsFanfare(instance.WrappedGUID) then
+      instance:SetPet(instance.Pet)
+    end
+  end)
+
   addon.SkinManager:ApplyPetCard(instance.Frame)
   instance:CreateCloseButton()
 
@@ -328,8 +335,13 @@ function PetCard:SetPet(pet)
 
   self.Pet = pet
 
-  self.Header:SetPet(pet)
-  self.Details:SetPet(pet)
+  local guid = pet.petGUID or pet.petID or pet.guid
+  local wrapped = guid and C_PetJournal.PetNeedsFanfare and C_PetJournal.PetNeedsFanfare(guid)
+
+  self.WrappedGUID = wrapped and guid or nil
+
+  self.Header:SetPet(pet, wrapped)
+  self.Details:SetPet(pet, wrapped)
   self.AbilityGrid:SetPet(pet)
 
   self:SetHighlightedAbilities(nil)

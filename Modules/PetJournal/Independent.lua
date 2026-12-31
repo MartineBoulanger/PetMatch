@@ -686,6 +686,7 @@ function UI:Ensure()
 
   if type(C_PetJournal.ClearFanfare) == "function" then
     hooksecurefunc(C_PetJournal, "ClearFanfare", function()
+      addon.Services.PetJournal:ScheduleScan()
       addon.Services.PetJournalFilterData:InvalidateRows()
 
       if PetJournal:IsVisible() then
